@@ -107,7 +107,7 @@ export default function ExpensesPage() {
   ];
 
   return (
-    <div className="min-h-screen pb-16 font-sans bg-gray-50">
+    <div className="min-h-screen pb-16 font-sans bg-gray-50/80">
       {/* ── Top bar: header + tabs ── */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-20 shadow-sm">
         <div className="max-w-6xl mx-auto px-4 md:px-6">
@@ -133,15 +133,15 @@ export default function ExpensesPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`relative px-5 py-2.5 text-sm font-bold rounded-t-lg transition-all duration-200 border-b-2 ${
                   activeTab === tab.id
-                    ? 'text-[#3FA193] border-[#3FA193] bg-[#3FA193]/5'
-                    : 'text-gray-500 border-transparent hover:text-gray-800 hover:border-gray-300 hover:bg-gray-50'
+                    ? 'text-blue-600 border-blue-600 bg-blue-50'
+                    : 'text-gray-500 border-transparent hover:text-gray-700 hover:border-gray-300 hover:bg-gray-50'
                 }`}
               >
                 {tab.label}
                 {activeTab === tab.id && (
                   <motion.div
                     layoutId="tabUnderline"
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#3FA193] rounded-full"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full"
                     transition={{ type: 'spring', bounce: 0.2, duration: 0.5 }}
                   />
                 )}
@@ -222,7 +222,7 @@ export default function ExpensesPage() {
                     {filtered.length > 0 && (
                       <button
                         onClick={() => exportCSV(filtered)}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-900 text-white text-sm font-bold transition-all duration-200 hover:scale-105 hover:bg-gray-700 shadow-sm"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 text-white text-sm font-bold transition-all duration-200 hover:scale-105 hover:bg-blue-700 active:scale-95 shadow-sm"
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -238,15 +238,15 @@ export default function ExpensesPage() {
                 {/* Content */}
                 {loading ? (
                   <div className="flex items-center justify-center py-20">
-                    <div className="w-7 h-7 border-2 border-[#3FA193] border-t-transparent rounded-full animate-spin" />
+                    <div className="w-7 h-7 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
                   </div>
                 ) : error ? (
                   <div className="flex flex-col items-center py-16 gap-3 text-center px-6">
                     <span className="text-4xl">⚠️</span>
-                    <p className="text-sm text-orange-600 font-semibold">{error}</p>
+                    <p className="text-sm text-rose-500 font-semibold">{error}</p>
                     <button
                       onClick={fetchExpenses}
-                      className="text-sm font-bold text-[#3FA193] underline underline-offset-2 hover:opacity-75 transition-opacity"
+                      className="text-sm font-bold text-blue-600 underline underline-offset-2 hover:opacity-75 transition-opacity"
                     >
                       Try again
                     </button>

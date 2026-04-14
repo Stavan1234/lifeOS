@@ -22,10 +22,10 @@ export default function ExpenseFilters({ active, onChange, counts }: ExpenseFilt
         const isActive = active === tab.value;
         const activeClass =
           tab.value === 'income'
-            ? 'bg-emerald-600 text-white border-emerald-600'
+            ? 'bg-emerald-500 text-white border-emerald-500'
             : tab.value === 'expense'
-            ? 'bg-orange-600 text-white border-orange-600'
-            : 'bg-gray-900 text-white border-gray-900';
+            ? 'bg-rose-500 text-white border-rose-500'
+            : 'bg-blue-600 text-white border-blue-600';
 
         return (
           <button
@@ -33,7 +33,7 @@ export default function ExpenseFilters({ active, onChange, counts }: ExpenseFilt
             id={`filter-${tab.value}`}
             type="button"
             onClick={() => onChange(tab.value)}
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border transition-all duration-200 hover:scale-105 ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition-all duration-200 hover:scale-105 active:scale-95 ${
               isActive
                 ? activeClass
                 : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400 hover:text-gray-900 hover:bg-gray-100'

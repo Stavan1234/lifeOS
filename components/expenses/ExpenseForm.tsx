@@ -85,15 +85,15 @@ export default function ExpenseForm({ onSubmit }: ExpenseFormProps) {
   };
 
   const inputCls =
-    'w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/60 focus:border-[var(--color-primary)] transition-all duration-200 hover:border-gray-400';
+    'w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-base text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all duration-200 hover:border-gray-300';
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-white rounded-2xl border border-gray-200 shadow-md p-6 md:p-8 transition-shadow duration-200 hover:shadow-lg"
+      className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 md:p-8 transition-all duration-200 hover:shadow-lg"
     >
       <div className="flex items-center gap-3 mb-8">
-        <div className="w-10 h-10 rounded-xl bg-[#3FA193] flex items-center justify-center shadow-sm">
+        <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-sm">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
@@ -118,8 +118,8 @@ export default function ExpenseForm({ onSubmit }: ExpenseFormProps) {
                   className={`py-3.5 rounded-xl text-base font-bold transition-all duration-200 border-2 ${
                     active
                       ? t === 'income'
-                        ? 'bg-emerald-500 text-white border-emerald-500 shadow-md hover:scale-105'
-                        : 'bg-orange-500 text-white border-orange-500 shadow-md hover:scale-105'
+                        ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm hover:scale-105 active:scale-95'
+                        : 'bg-rose-500 text-white border-rose-500 shadow-sm hover:scale-105 active:scale-95'
                       : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400 hover:bg-gray-100'
                   }`}
                 >
@@ -134,17 +134,17 @@ export default function ExpenseForm({ onSubmit }: ExpenseFormProps) {
         <div>
           <Label htmlFor="expense-amount">Amount</Label>
           <div
-            className={`flex items-center rounded-xl border-2 bg-white overflow-hidden transition-all duration-200 focus-within:shadow-md ${
+            className={`flex items-center rounded-xl border-2 bg-white overflow-hidden transition-all duration-200 focus-within:shadow-sm ${
               errors.amount
                 ? 'border-rose-500'
                 : isIncome
-                ? 'border-emerald-400 focus-within:border-emerald-600'
-                : 'border-orange-400 focus-within:border-orange-600'
+                ? 'border-emerald-400 focus-within:border-emerald-500'
+                : 'border-rose-400 focus-within:border-rose-500'
             }`}
           >
             <span
               className={`pl-5 text-2xl font-extrabold ${
-                isIncome ? 'text-emerald-500' : 'text-orange-500'
+                isIncome ? 'text-emerald-500' : 'text-rose-500'
               }`}
             >
               ₹
@@ -225,8 +225,8 @@ export default function ExpenseForm({ onSubmit }: ExpenseFormProps) {
                   onClick={() => setForm((f) => ({ ...f, paymentMethod: pm.value }))}
                   className={`flex flex-col items-center gap-2 py-4 rounded-xl text-sm font-bold border-2 transition-all duration-200 ${
                     active
-                      ? 'bg-[#3FA193] text-white border-[#3FA193] shadow-md hover:scale-105'
-                      : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400 hover:bg-gray-100'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-sm hover:scale-105 active:scale-95'
+                      : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-300 hover:bg-gray-100'
                   }`}
                 >
                   <span className="text-2xl">{pm.emoji}</span>
@@ -241,10 +241,10 @@ export default function ExpenseForm({ onSubmit }: ExpenseFormProps) {
           type="submit"
           disabled={loading}
           id="expense-submit"
-          className={`w-full py-4 mt-4 rounded-xl text-white text-base font-bold tracking-wide transition-all duration-200 disabled:opacity-60 shadow-md hover:shadow-lg hover:scale-105 active:scale-95 ${
+          className={`w-full py-4 mt-4 rounded-full text-white text-base font-bold tracking-wide transition-all duration-200 disabled:opacity-60 shadow-sm hover:shadow-lg hover:scale-105 active:scale-95 ${
             isIncome
-              ? 'bg-emerald-600 hover:bg-emerald-700'
-              : 'bg-orange-600 hover:bg-orange-700'
+              ? 'bg-emerald-500 hover:bg-emerald-600'
+              : 'bg-rose-500 hover:bg-rose-600'
           }`}
         >
           {loading ? (

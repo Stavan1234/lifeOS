@@ -71,7 +71,7 @@ export default function ExpenseList({ expenses }: ExpenseListProps) {
             {/* Icon */}
             <div
               className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-xl ${
-                isIncome ? 'bg-emerald-100' : 'bg-orange-100'
+                isIncome ? 'bg-emerald-100' : 'bg-rose-100'
               }`}
             >
               {icon}
@@ -96,7 +96,7 @@ export default function ExpenseList({ expenses }: ExpenseListProps) {
             <div className="shrink-0 text-right min-w-[90px]">
               <p
                 className={`text-base font-extrabold ${
-                  isIncome ? 'text-emerald-600' : 'text-orange-600'
+                  isIncome ? 'text-emerald-500' : 'text-rose-500'
                 }`}
               >
                 {isIncome ? '+' : '-'}₹{expense.amount.toLocaleString('en-IN', {
