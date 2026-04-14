@@ -1,0 +1,4332 @@
+This file is a merged representation of a subset of the codebase, containing files not matching ignore patterns, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching these patterns are excluded: **/*.lock, .next/**, node_modules/**
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.gitignore
+.local.env
+AGENTS.md
+app/api/auth/[...nextauth]/route.ts
+app/api/habits/[id]/route.ts
+app/auth/signin/page.tsx
+app/dashboard/expenses/page.tsx
+app/dashboard/habits/components/BadgeUnlockModal.tsx
+app/dashboard/habits/components/CreateHabitModal.tsx
+app/dashboard/habits/components/EisenhowerMatrix.tsx
+app/dashboard/habits/components/HabitCardMenu.tsx
+app/dashboard/habits/components/HabitsClient.tsx
+app/dashboard/habits/hooks/useConfettiOnBadge.ts
+app/dashboard/habits/page.tsx
+app/dashboard/layout.tsx
+app/dashboard/page.tsx
+app/dashboard/reminders/page.tsx
+app/dashboard/tasks/page.tsx
+app/favicon.ico
+app/globals.css
+app/layout.tsx
+app/page.tsx
+auth.config.ts
+auth.ts
+CLAUDE.md
+components.json
+components/layout/Sidebar.tsx
+components/shared/IdentityPreview.tsx
+components/shared/SplashScreen.tsx
+components/shared/VibeToggle.tsx
+components/tasks/TaskCompleteButton.tsx
+components/ui/avatar.tsx
+components/ui/button.tsx
+components/ui/card.tsx
+components/ui/dialog.tsx
+components/ui/dropdown-menu.tsx
+components/ui/separator.tsx
+components/ui/sheet.tsx
+components/ui/sonner.tsx
+eslint.config.mjs
+lib/actions/habitActions.ts
+lib/constants/badgeIcons.ts
+lib/constants/tips.ts
+lib/db/models/Habit.ts
+lib/db/models/HabitLog.ts
+lib/db/models/User.ts
+lib/db/models/WeeklyReview.ts
+lib/db/mongodb.ts
+lib/mongodb-adapter.ts
+lib/utils.ts
+middleware.ts
+next.config.ts
+package.json
+postcss.config.mjs
+public/file.svg
+public/globe.svg
+public/logo-p.png
+public/logo.png
+public/next.svg
+public/splash-logo.gif
+public/vercel.svg
+public/window.svg
+README.md
+tsconfig.json
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="app/api/habits/[id]/route.ts">
+import { NextResponse } from 'next/server';
+import { connectToDatabase } from '@/lib/db/mongodb';
+import Habit from '@/lib/db/models/Habit';
+import { auth } from '@/auth';
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await auth();
+    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const body = await request.json();
+    const { id } = await params;
+
+    if (!id) return NextResponse.json({ error: "Missing ID" }, { status: 400 });
+
+    await connectToDatabase();
+    
+    // update
+    const habit = await Habit.findOneAndUpdate(
+      { _id: id, userId: session.user.id },
+      { $set: body },
+      { new: true }
+    );
+
+    if (!habit) {
+      return NextResponse.json({ error: "Habit not found" }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true, habit });
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+</file>
+
+<file path="app/dashboard/habits/components/BadgeUnlockModal.tsx">
+'use client';
+
+import { AnimatePresence, motion } from 'motion/react';
+import { badgeIconMap } from '@/lib/constants/badgeIcons';
+import { X, Award } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
+export function BadgeUnlockModal({ badges, onClose }: { badges: { name: string, icon: string }[], onClose: () => void }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    if(badges && badges.length > 0) {
+       // Disable body scroll when modal is open
+       document.body.style.overflow = 'hidden';
+    } else {
+       document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    }
+  }, [badges]);
+
+  if (!mounted || !badges || badges.length === 0) return null;
+
+  return (
+    <AnimatePresence>
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/30 backdrop-blur-sm p-4"
+      >
+        <motion.div 
+          initial={{ scale: 0.8, y: 50, opacity: 0 }}
+          animate={{ scale: 1, y: 0, opacity: 1 }}
+          exit={{ scale: 0.8, y: 20, opacity: 0 }}
+          transition={{ type: "spring", bounce: 0.5 }}
+          className="bg-card w-full max-w-sm rounded-[2rem] p-8 shadow-2xl relative border border-border flex flex-col items-center text-center overflow-hidden"
+        >
+          {/* Shine effect */}
+          <div className="absolute inset-0 bg-gradient-to-tr from-primary/10 via-transparent to-secondary/10 pointer-events-none" />
+          
+          <button onClick={onClose} className="absolute top-4 right-4 p-2 bg-secondary/20 hover:bg-secondary/40 text-foreground/50 hover:text-foreground rounded-full transition-colors z-10 active:scale-95">
+            <X className="w-5 h-5" />
+          </button>
+
+          <h2 className="text-xs font-black text-primary/80 uppercase tracking-widest mb-6 relative z-10 mt-2">
+            {badges.length > 1 ? "Badges Unlocked!" : "Badge Unlocked!"}
+          </h2>
+
+          <div className="flex gap-4 mb-4 relative z-10 justify-center flex-wrap w-full">
+            {badges.map((b, i) => {
+              const Icon = badgeIconMap[b.name] || Award;
+              return (
+                <motion.div 
+                  key={i}
+                  initial={{ rotate: -20, scale: 0 }}
+                  animate={{ rotate: 0, scale: 1 }}
+                  transition={{ type: "spring", delay: 0.1 + (i * 0.1) }}
+                  className="flex flex-col items-center gap-5"
+                >
+                  <div className="bg-gradient-to-br from-primary to-secondary p-5 rounded-[2rem] shadow-lg shadow-primary/20 border-4 border-card relative">
+                    <div className="absolute inset-0 bg-white/20 rounded-[2rem]"></div>
+                    <Icon className="w-16 h-16 text-card relative z-10 drop-shadow-sm" />
+                  </div>
+                  <p className="font-extrabold text-foreground text-2xl tracking-tight">{b.name}</p>
+                </motion.div>
+              )
+            })}
+          </div>
+
+          <p className="text-foreground/60 text-sm mt-3 mb-8 relative z-10 font-bold">
+            Your systems are compounding. Keep going!
+          </p>
+
+          <motion.button 
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={onClose}
+            className="w-full bg-foreground text-background font-bold py-4 rounded-xl shadow-md relative z-10 active:scale-95 transition-all text-lg"
+          >
+            Awesome
+          </motion.button>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+</file>
+
+<file path="app/dashboard/habits/components/CreateHabitModal.tsx">
+"use client";
+
+import { useState } from "react";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Plus, Target, Smile, BrainCircuit, Sparkles, Check, ChevronLeft, ArrowRight } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import { createHabit, updateHabit } from "@/lib/actions/habitActions";
+import { useRouter } from "next/navigation";
+
+const STEPS = [
+  { id: 0, title: "Make it Obvious", emoji: "🧩", desc: "Define your habit and exactly when to do it.", icon: Target },
+  { id: 1, title: "Make it Attractive", emoji: "🍭", desc: "Pair it with something you already love to do.", icon: Smile },
+  { id: 2, title: "Make it Easy", emoji: "⚡", desc: "Scale it down so you can't say no.", icon: BrainCircuit },
+  { id: 3, title: "Make it Satisfying", emoji: "🎉", desc: "Choose your instant reward.", icon: Sparkles },
+  { id: 4, title: "Review System", emoji: "✨", desc: "Check your blueprint before saving.", icon: Check }
+];
+
+export default function CreateHabitModal({ 
+  userId, 
+  habitToEdit, 
+  open: controlledOpen, 
+  onOpenChange 
+}: { 
+  userId: string, 
+  habitToEdit?: any,
+  open?: boolean,
+  onOpenChange?: (open: boolean) => void
+}) {
+  const router = useRouter();
+  const [internalOpen, setInternalOpen] = useState(false);
+  
+  const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setOpen = onOpenChange || setInternalOpen;
+
+  const [step, setStep] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorName, setErrorName] = useState("");
+  
+  const [formData, setFormData] = useState({
+    name: habitToEdit?.name || "",
+    importance: habitToEdit?.importance || 3,
+    urgency: habitToEdit?.urgency || 3,
+    duration: habitToEdit?.duration || "15-60min",
+    cue: habitToEdit?.cue || "",
+    temptationBundle: habitToEdit?.temptationBundle || "",
+    tinyVersion: habitToEdit?.tinyVersion || "",
+    rewardPreference: habitToEdit?.rewardPreference || "Confetti",
+    timeOfDay: habitToEdit?.timeOfDay || ""
+  });
+
+  const handleNext = () => {
+    if (step === 0 && !formData.name.trim()) {
+      setErrorName("Hey, your habit needs a name!");
+      return;
+    }
+    setErrorName("");
+    if (step < STEPS.length - 1) setStep(s => s + 1);
+  };
+
+  const handleBack = () => {
+    if (step > 0) setStep(s => s - 1);
+  };
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    try {
+      let res;
+      if (habitToEdit) {
+        res = await updateHabit(habitToEdit._id, formData);
+      } else {
+        res = await createHabit({
+          userId,
+          ...formData,
+          isActive: true
+        });
+      }
+      
+      if (res.success) {
+        setOpen(false);
+        setTimeout(() => {
+          if(!habitToEdit) {
+             setStep(0);
+             setFormData({ name: "", importance: 3, urgency: 3, duration: "15-60min", cue: "", temptationBundle: "", tinyVersion: "", rewardPreference: "Confetti", timeOfDay: "" });
+          }
+          router.refresh();
+        }, 300);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const CurrentIcon = STEPS[step].icon;
+
+  return (
+    <Dialog open={open} onOpenChange={(val) => { 
+      setOpen(val); 
+      if (!val && !habitToEdit) setTimeout(() => setStep(0), 300); 
+    }}>
+      {controlledOpen === undefined && (
+        <DialogTrigger asChild>
+          <button className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-2.5 px-5 rounded-full flex items-center gap-2 shadow-sm transition-all hover:-translate-y-1 active:scale-95 z-50">
+            <Plus className="w-5 h-5" /> New Habit
+          </button>
+        </DialogTrigger>
+      )}
+      
+      <DialogContent className="sm:max-w-lg overflow-hidden p-0 rounded-3xl border-border shadow-2xl bg-card">
+        
+        {/* Header Section */}
+        <div className="bg-primary/10 px-8 pt-8 pb-6 border-b border-primary/10 relative">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full blur-3xl" />
+          <div className="flex items-center gap-4 relative z-10">
+            <div className="bg-background rounded-2xl p-3 shadow-sm border border-border">
+              <CurrentIcon className="w-8 h-8 text-primary" />
+            </div>
+            <div>
+              <DialogTitle className="text-2xl font-extrabold text-foreground">
+                {STEPS[step].emoji} {STEPS[step].title}
+              </DialogTitle>
+              <p className="text-sm font-medium text-foreground/60 mt-1">{STEPS[step].desc}</p>
+            </div>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="w-full bg-secondary/50 block mt-6 rounded-full h-2.5 overflow-hidden">
+            <motion.div 
+              className="bg-primary h-full rounded-full" 
+              initial={{ width: 0 }}
+              animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+              transition={{ ease: "easeInOut", duration: 0.3 }}
+            />
+          </div>
+        </div>
+        
+        {/* Body Section */}
+        <div className="p-8 h-[440px] flex flex-col relative bg-card">
+          <AnimatePresence mode="wait">
+            <motion.div 
+              key={step}
+              initial={{ x: 20, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -20, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="flex-1 flex flex-col gap-6 overflow-y-auto pr-2 custom-scrollbar"
+            >
+              
+              {step === 0 && (
+                 <div className="space-y-6">
+                    <div>
+                      <label className="text-sm font-bold text-foreground mb-1.5 block">Habit Name <span className="text-red-500">*</span></label>
+                      <input 
+                        type="text" 
+                        className={`w-full rounded-xl border ${errorName ? 'border-red-500' : 'border-border'} p-3.5 outline-none focus:ring-2 focus:ring-primary/50 bg-background text-base transition-colors`} 
+                        placeholder="e.g. Read Every Night" 
+                        value={formData.name} 
+                        onChange={e => { setFormData({...formData, name: e.target.value}); setErrorName(""); }} 
+                      />
+                      {errorName && <p className="text-xs text-red-500 mt-1.5 font-medium">{errorName}</p>}
+                    </div>
+                    <div>
+                      <label className="text-sm font-bold text-foreground mb-1.5 block">When exactly will you do it? (Cue)</label>
+                      <input 
+                        type="text" 
+                        className="w-full rounded-xl border border-border p-3.5 outline-none focus:ring-2 focus:ring-primary/50 bg-background text-base transition-colors" 
+                        placeholder="After I brush my teeth..." 
+                        value={formData.cue} 
+                        onChange={e => setFormData({...formData, cue: e.target.value})} 
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-bold text-foreground mb-1.5 block">Time of Day (Optional)</label>
+                      <input 
+                        type="text" 
+                        className="w-full rounded-xl border border-border p-3.5 outline-none focus:ring-2 focus:ring-primary/50 bg-background text-base transition-colors" 
+                        placeholder="e.g. 08:00 AM, Morning, Before bed..." 
+                        value={formData.timeOfDay} 
+                        onChange={e => setFormData({...formData, timeOfDay: e.target.value})} 
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-5">
+                      <div className="bg-secondary/10 p-4 rounded-2xl border border-secondary/20">
+                        <label className="text-sm font-bold text-foreground mb-2 flex justify-between">
+                          Importance <span className="text-primary">{formData.importance}</span>
+                        </label>
+                        <input type="range" min="1" max="5" className="w-full accent-primary" value={formData.importance} onChange={e => setFormData({...formData, importance: parseInt(e.target.value)})} />
+                      </div>
+                      <div className="bg-secondary/10 p-4 rounded-2xl border border-secondary/20">
+                        <label className="text-sm font-bold text-foreground mb-2 flex justify-between">
+                          Urgency <span className="text-orange-500">{formData.urgency}</span>
+                        </label>
+                        <input type="range" min="1" max="5" className="w-full accent-orange-500" value={formData.urgency} onChange={e => setFormData({...formData, urgency: parseInt(e.target.value)})} />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-sm font-bold text-foreground mb-1.5 block">Duration</label>
+                      <select 
+                        className="w-full rounded-xl border border-border p-3.5 outline-none focus:ring-2 focus:ring-primary/50 bg-background text-base transition-colors appearance-none" 
+                        value={formData.duration} 
+                        onChange={e => setFormData({...formData, duration: e.target.value})}
+                      >
+                         <option value="<15min">Under 15 minutes</option>
+                         <option value="15-60min">15 - 60 minutes</option>
+                         <option value=">1hr">Over 1 hour</option>
+                      </select>
+                    </div>
+                 </div>
+              )}
+
+              {step === 1 && (
+                 <div className="space-y-4">
+                   <div className="bg-primary/5 p-5 rounded-2xl border border-primary/10 mb-2">
+                     <p className="text-sm text-foreground/80 leading-relaxed">
+                       The most attractive habits are linked to things we already crave. 
+                       <strong> What guilty pleasure can you pair this with?</strong>
+                     </p>
+                   </div>
+                   <div>
+                     <label className="text-sm font-bold text-foreground mb-1.5 block">Temptation Bundle</label>
+                     <textarea 
+                        className="w-full rounded-xl border border-border p-3.5 outline-none focus:ring-2 focus:ring-primary/50 bg-background text-base transition-colors min-h-[120px] resize-none" 
+                        placeholder="I will listen to my favourite true crime podcast while I do this..." 
+                        value={formData.temptationBundle} 
+                        onChange={e => setFormData({...formData, temptationBundle: e.target.value})} 
+                     />
+                   </div>
+                 </div>
+              )}
+
+              {step === 2 && (
+                 <div className="space-y-4">
+                    <div className="bg-primary/5 p-5 rounded-2xl border border-primary/10 mb-2">
+                     <p className="text-sm text-foreground/80 leading-relaxed">
+                       A habit must be established before it can be improved. 
+                       <strong> How can you reduce this to a 2-minute version?</strong>
+                     </p>
+                   </div>
+                   <div>
+                     <label className="text-sm font-bold text-foreground mb-1.5 block">Tiny Version</label>
+                     <input 
+                        type="text" 
+                        className="w-full rounded-xl border border-border p-3.5 outline-none focus:ring-2 focus:ring-primary/50 bg-background text-base transition-colors" 
+                        placeholder="Read just 1 page..." 
+                        value={formData.tinyVersion} 
+                        onChange={e => setFormData({...formData, tinyVersion: e.target.value})} 
+                      />
+                   </div>
+                 </div>
+              )}
+
+              {step === 3 && (
+                 <div className="space-y-4">
+                   <div className="bg-primary/5 p-5 rounded-2xl border border-primary/10 mb-2">
+                     <p className="text-sm text-foreground/80 leading-relaxed">
+                       What is immediately rewarded is repeated. 
+                       <strong> Choose your digital celebration.</strong>
+                     </p>
+                   </div>
+                   <div>
+                     <label className="text-sm font-bold text-foreground mb-1.5 block">Reward Preference</label>
+                     <select 
+                        className="w-full rounded-xl border border-border p-3.5 outline-none focus:ring-2 focus:ring-primary/50 bg-background text-base transition-colors appearance-none" 
+                        value={formData.rewardPreference} 
+                        onChange={e => setFormData({...formData, rewardPreference: e.target.value})}
+                      >
+                         <option value="Confetti">🎉 Confetti Burst</option>
+                         <option value="Quote">💬 Inspirational Quote</option>
+                         <option value="Sound">🔔 Success Chime</option>
+                     </select>
+                   </div>
+                 </div>
+              )}
+
+              {step === 4 && (
+                 <div className="h-full flex flex-col">
+                    <div className="flex-1 bg-gradient-to-br from-primary/10 to-secondary/20 rounded-3xl p-6 border border-primary/20 shadow-inner overflow-y-auto">
+                        <div className="text-center mb-6">
+                          <div className="inline-block bg-background p-3 rounded-full shadow-sm mb-3">
+                            <Sparkles className="w-8 h-8 text-primary" />
+                          </div>
+                          <h3 className="text-2xl font-black text-foreground">{formData.name}</h3>
+                        </div>
+                        
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="bg-background/60 p-4 rounded-2xl">
+                            <p className="text-xs font-bold text-foreground/50 uppercase mb-1">When / Cue</p>
+                            <p className="font-semibold">{formData.cue || "Anytime"}</p>
+                            {formData.timeOfDay && <p className="font-medium text-sm text-foreground/80 mt-1">@ {formData.timeOfDay}</p>}
+                          </div>
+                          <div className="bg-background/60 p-4 rounded-2xl">
+                            <p className="text-xs font-bold text-foreground/50 uppercase mb-1">Bundle</p>
+                            <p className="font-semibold">{formData.temptationBundle || "None"}</p>
+                          </div>
+                          <div className="bg-background/60 p-4 rounded-2xl col-span-2">
+                            <p className="text-xs font-bold text-foreground/50 uppercase mb-1">Tiny Version</p>
+                            <p className="font-semibold">{formData.tinyVersion || "No tiny version set"}</p>
+                          </div>
+                          <div className="bg-background/60 p-4 rounded-2xl">
+                            <p className="text-xs font-bold text-foreground/50 uppercase mb-1">Time</p>
+                            <p className="font-semibold">{formData.duration}</p>
+                          </div>
+                          <div className="bg-background/60 p-4 rounded-2xl">
+                            <p className="text-xs font-bold text-foreground/50 uppercase mb-1">Reward</p>
+                            <p className="font-semibold">{formData.rewardPreference}</p>
+                          </div>
+                        </div>
+                    </div>
+                 </div>
+              )}
+
+            </motion.div>
+          </AnimatePresence>
+          
+          {/* Footer Navigation */}
+          <div className="pt-5 mt-auto flex items-center justify-between">
+            <button 
+              onClick={handleBack} 
+              disabled={step === 0} 
+              className={`p-3 rounded-full font-bold transition-all flex items-center justify-center ${step === 0 ? 'opacity-0 pointer-events-none' : 'hover:bg-secondary text-foreground/70 active:scale-95'}`}
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
+            
+            {step < STEPS.length - 1 ? (
+              <button 
+                onClick={handleNext} 
+                className="bg-primary text-primary-foreground px-8 py-3 rounded-full font-bold hover:shadow-lg hover:shadow-primary/30 transition-all flex items-center gap-2 active:scale-95"
+              >
+                Next <ArrowRight className="w-5 h-5" />
+              </button>
+            ) : (
+              <button 
+                onClick={handleSubmit} 
+                disabled={isSubmitting} 
+                className="bg-primary text-primary-foreground px-8 py-3 rounded-full font-extrabold hover:shadow-lg hover:shadow-primary/30 transition-all flex items-center gap-2 active:scale-95"
+              >
+                {isSubmitting ? (
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    {habitToEdit ? "Save Blueprint" : "Create Habit"} 
+                    <Sparkles className="w-5 h-5" />
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+</file>
+
+<file path="app/dashboard/habits/components/EisenhowerMatrix.tsx">
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
+import { 
+  DndContext, 
+  DragOverlay, 
+  closestCorners, 
+  KeyboardSensor, 
+  PointerSensor, 
+  useSensor, 
+  useSensors,
+  useDroppable
+} from "@dnd-kit/core";
+import { 
+  SortableContext, 
+  arrayMove, 
+  sortableKeyboardCoordinates,
+  rectSortingStrategy,
+  useSortable
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, AlertTriangle, AlertCircle, Eye, Coffee } from "lucide-react";
+
+// --- Item Component ---
+function HabitCard({ habit, isDragging, isOverlay, dragListeners }: any) {
+  return (
+    <div
+      className={`group bg-card border ${isOverlay ? 'border-primary shadow-xl shadow-primary/20 scale-105 z-50' : 'border-border shadow-sm hover:border-primary/40'} p-3.5 rounded-2xl mb-3 flex items-center gap-3 relative overflow-hidden transition-all`}
+    >
+      <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${isOverlay ? 'bg-primary' : 'bg-primary/20 group-hover:bg-primary/50'} transition-colors`} />
+      <div 
+        {...dragListeners}
+        className="text-foreground/30 group-hover:text-primary cursor-grab active:cursor-grabbing p-1.5 shrink-0 hover:bg-secondary/50 rounded-lg transition-colors ml-1"
+      >
+        <GripVertical className="w-5 h-5 pointer-events-none" />
+      </div>
+      <div className="flex-1 min-w-0 pr-2">
+        <h4 className="font-bold text-foreground text-sm truncate">{habit.name}</h4>
+        {habit.tinyVersion ? (
+          <p className="text-xs text-foreground/60 truncate font-medium mt-0.5 group-hover:text-primary transition-colors">
+            Tiny: {habit.tinyVersion}
+          </p>
+        ) : (
+          <p className="text-[10px] text-foreground/40 font-bold uppercase truncate tracking-wider mt-0.5">
+            No tiny version
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SortableHabitItem({ id, habit, isDropped }: any) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: id, data: { habit } });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 50 : 1,
+    opacity: isDragging ? 0.3 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} {...attributes}>
+      <motion.div animate={isDropped ? { scale: [1, 1.05, 1] } : {}} transition={{ duration: 0.3 }}>
+        <HabitCard habit={habit} isDragging={isDragging} dragListeners={listeners} />
+      </motion.div>
+    </div>
+  );
+}
+
+function QuadrantContainer({ id, title, subtitle, bgColor, items, icon: Icon, droppedId }: any) {
+  const { setNodeRef } = useDroppable({ id });
+
+  return (
+    <div className={`p-5 lg:p-6 rounded-3xl ${bgColor} border flex flex-col h-full min-h-[300px] hover:shadow-inner transition-shadow shadow-sm`}>
+      <div className="flex items-center gap-3 mb-5 pl-1">
+        <div className="p-2.5 bg-background shadow-sm rounded-xl border border-border/50">
+           <Icon className="w-5 h-5 text-foreground/70" />
+        </div>
+        <div>
+          <h3 className="font-black text-foreground text-lg leading-tight tracking-tight">{title}</h3>
+          <p className="text-[11px] font-bold text-foreground/50 uppercase tracking-widest mt-0.5">{subtitle}</p>
+        </div>
+      </div>
+      <div ref={setNodeRef} className="flex-1 rounded-2xl transition-colors min-h-[150px]">
+        <SortableContext id={id} items={items.map((i: any) => i._id)} strategy={rectSortingStrategy}>
+          {items.map((habit: any) => (
+            <SortableHabitItem key={habit._id} id={habit._id} habit={habit} isDropped={droppedId === habit._id} />
+          ))}
+          {items.length === 0 && (
+            <div className="h-full min-h-[120px] flex items-center justify-center p-4 border-2 border-dashed border-foreground/10 rounded-2xl bg-background/30 mt-2 text-center text-sm font-semibold text-foreground/40 transition-colors hover:border-foreground/20 hover:text-foreground/50">
+              Drop a habit here
+            </div>
+          )}
+        </SortableContext>
+      </div>
+    </div>
+  );
+}
+
+export default function EisenhowerMatrix({ initialHabits }: { initialHabits: any[] }) {
+  const router = useRouter();
+  const [items, setItems] = useState<{ [key: string]: any[] }>({
+    q1: [], q2: [], q3: [], q4: []
+  });
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [droppedId, setDroppedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const mapped = { q1: [], q2: [], q3: [], q4: [] } as any;
+    
+    initialHabits.forEach((habit) => {
+      const imp = habit.importance || 3;
+      const urg = habit.urgency || 3;
+      if (imp >= 4 && urg >= 4) mapped.q1.push(habit);
+      else if (imp >= 4 && urg <= 3) mapped.q2.push(habit);
+      else if (imp <= 3 && urg >= 4) mapped.q3.push(habit);
+      else mapped.q4.push(habit);
+    });
+    
+    setItems(mapped);
+  }, [initialHabits]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const findContainer = (id: string) => {
+    if (id in items) return id;
+    return Object.keys(items).find(key => items[key].find(item => item._id === id));
+  };
+
+  const handleDragStart = (event: any) => {
+    setActiveId(event.active.id);
+  };
+
+  const handleDragOver = (event: any) => {
+    const { active, over } = event;
+    if (!over) return;
+
+    const activeContainer = findContainer(active.id);
+    const overContainer = findContainer(over.id);
+
+    if (!activeContainer || !overContainer || activeContainer === overContainer) {
+      return;
+    }
+
+    setItems((prev) => {
+      const activeItems = prev[activeContainer];
+      const overItems = prev[overContainer];
+      const activeIndex = activeItems.findIndex(i => i._id === active.id);
+      const overIndex = over.id in prev ? overItems.length + 1 : overItems.findIndex(i => i._id === over.id);
+
+      return {
+        ...prev,
+        [activeContainer]: activeItems.filter(i => i._id !== active.id),
+        [overContainer]: [
+          ...overItems.slice(0, overIndex),
+          activeItems[activeIndex],
+          ...overItems.slice(overIndex, overItems.length)
+        ]
+      };
+    });
+  };
+
+  const handleDragEnd = async (event: any) => {
+    const { active, over } = event;
+    setActiveId(null);
+
+    if (!over) return;
+
+    const activeContainer = findContainer(active.id);
+    const overContainer = findContainer(over.id);
+
+    if (!activeContainer || !overContainer) return;
+
+    if (activeContainer === overContainer) {
+      const activeIndex = items[activeContainer].findIndex(i => i._id === active.id);
+      const overIndex = items[overContainer].findIndex(i => i._id === over.id);
+
+      if (activeIndex !== overIndex) {
+        setItems(items => ({
+          ...items,
+          [overContainer]: arrayMove(items[overContainer], activeIndex, overIndex)
+        }));
+      }
+    }
+
+    // Assign final Quadrant properties
+    const finalContainer = overContainer;
+    let imp = 3, urg = 3;
+    if(finalContainer === "q1") { imp = 5; urg = 5; }
+    if(finalContainer === "q2") { imp = 5; urg = 1; }
+    if(finalContainer === "q3") { imp = 1; urg = 5; }
+    if(finalContainer === "q4") { imp = 1; urg = 1; }
+
+    try {
+      await fetch(`/api/habits/${active.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ importance: imp, urgency: urg })
+      });
+      setDroppedId(active.id);
+      setTimeout(() => setDroppedId(null), 500);
+      router.refresh();
+    } catch (err) {
+       console.error("Failed to update habit matrix location", err);
+    }
+  };
+
+  const getActiveHabit = () => {
+    if (!activeId) return null;
+    for (const key in items) {
+      const match = items[key].find(i => i._id === activeId);
+      if (match) return match;
+    }
+    return null;
+  };
+
+  if(!initialHabits || initialHabits.length === 0) return null;
+
+  return (
+    <div className="mt-8 bg-card p-6 lg:p-10 rounded-3xl shadow-sm border border-border">
+      <div className="mb-8">
+         <h2 className="text-2xl lg:text-3xl font-black flex items-center gap-3 text-foreground tracking-tight">
+           Habit Matrix 
+           <span className="text-[10px] font-bold bg-primary/10 text-primary px-3 py-1 rounded-full border border-primary/20 tracking-widest uppercase">Drag & Drop</span>
+         </h2>
+         <p className="text-foreground/60 text-sm mt-1.5 font-medium">Prioritize your systems using the Eisenhower method. Drag habits to move them.</p>
+      </div>
+      
+      <DndContext 
+        sensors={sensors} 
+        collisionDetection={closestCorners} 
+        onDragStart={handleDragStart} 
+        onDragOver={handleDragOver} 
+        onDragEnd={handleDragEnd}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 relative">
+          <div className="absolute top-1/2 left-0 w-full h-[1px] bg-border/40 hidden md:block" />
+          <div className="absolute left-1/2 top-0 h-full w-[1px] bg-border/40 hidden md:block" />
+          
+          <QuadrantContainer 
+            id="q1" 
+            title="Q1: Firefighting" 
+            subtitle="Urgent & Important" 
+            bgColor="bg-[var(--color-error)]/5 border-[var(--color-error)]/20 hover:bg-[var(--color-error)]/10" 
+            icon={AlertTriangle} 
+            items={items.q1} 
+            droppedId={droppedId}
+          />
+          <QuadrantContainer 
+            id="q2" 
+            title="Q2: Deep Work" 
+            subtitle="Important, Not Urgent" 
+            bgColor="bg-[var(--color-primary)]/5 border-[var(--color-primary)]/20 hover:bg-[var(--color-primary)]/10" 
+            icon={Eye} 
+            items={items.q2} 
+            droppedId={droppedId}
+          />
+          <QuadrantContainer 
+            id="q3" 
+            title="Q3: Distractions" 
+            subtitle="Urgent, Not Important" 
+            bgColor="bg-[var(--color-warning)]/5 border-[var(--color-warning)]/20 hover:bg-[var(--color-warning)]/10" 
+            icon={AlertCircle} 
+            items={items.q3} 
+            droppedId={droppedId}
+          />
+          <QuadrantContainer 
+            id="q4" 
+            title="Q4: Time Wasters" 
+            subtitle="Neither" 
+            bgColor="bg-[var(--color-background)]/80 border-[var(--color-border)] hover:bg-[var(--color-secondary)]/10" 
+            icon={Coffee} 
+            items={items.q4} 
+            droppedId={droppedId}
+          />
+        </div>
+        <DragOverlay dropAnimation={{
+          duration: 300,
+          easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)',
+        }}>
+          {activeId ? <HabitCard habit={getActiveHabit()} isOverlay={true} /> : null}
+        </DragOverlay>
+      </DndContext>
+    </div>
+  );
+}
+</file>
+
+<file path="app/dashboard/habits/components/HabitCardMenu.tsx">
+"use client";
+
+import { useState, useTransition } from "react";
+import { MoreVertical, Edit2, Trash2 } from "lucide-react";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
+import { deleteHabit } from "@/lib/actions/habitActions";
+import CreateHabitModal from "./CreateHabitModal";
+import { toast } from "sonner";
+
+export default function HabitCardMenu({ habit, userId }: { habit: any, userId: string }) {
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const handleDelete = () => {
+    if(confirm("Are you sure you want to delete this habit? Past completion records will be safely preserved.")) {
+      startTransition(async () => {
+        try {
+          const res = await deleteHabit(habit._id);
+          if (res.success) {
+            toast.success("Habit deleted successfully", {
+              icon: "🗑️"
+            });
+          } else {
+            toast.error("Failed to delete habit");
+          }
+        } catch(e) {
+          toast.error("Server error");
+        }
+      });
+    }
+  };
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className="p-2 hover:bg-secondary/40 rounded-full transition-colors lg:opacity-0 group-hover:opacity-100 disabled:opacity-50 outline-none focus:outline-none focus:ring-2 focus:ring-primary/20" disabled={isPending}>
+            <MoreVertical className="w-5 h-5 text-foreground/50" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-[160px] rounded-2xl border-border/50 bg-white/90 dark:bg-black/90 backdrop-blur-xl shadow-2xl p-1.5" sideOffset={8}>
+          <DropdownMenuItem 
+            className="flex items-center gap-2 py-2.5 px-3 cursor-pointer font-semibold text-sm hover:!bg-primary/10 hover:!text-primary rounded-[12px] transition-colors focus:bg-primary/10 focus:text-primary outline-none"
+            onSelect={() => setIsEditOpen(true)}
+          >
+            <Edit2 className="w-4 h-4" /> Edit Habit
+          </DropdownMenuItem>
+          <DropdownMenuItem 
+            className="flex items-center gap-2 py-2.5 px-3 cursor-pointer font-semibold text-sm text-red-500 hover:!bg-red-500/10 hover:!text-red-500 rounded-[12px] transition-colors focus:bg-red-500/10 outline-none"
+            onSelect={handleDelete}
+            disabled={isPending}
+          >
+             <Trash2 className="w-4 h-4" /> Soft Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <CreateHabitModal 
+        userId={userId} 
+        habitToEdit={habit} 
+        open={isEditOpen} 
+        onOpenChange={setIsEditOpen} 
+      />
+    </>
+  );
+}
+</file>
+
+<file path="app/dashboard/habits/components/HabitsClient.tsx">
+"use client";
+
+import { useState, useOptimistic } from "react";
+import { motion } from "motion/react";
+import confetti from "canvas-confetti";
+import { CircularProgressbar, buildStyles } from "react-circular-progressbar";
+import "react-circular-progressbar/dist/styles.css";
+import { Flame, Trophy, Check, Zap, Target, BookOpen, UserCircle } from "lucide-react";
+import { logHabitCompletion } from "@/lib/actions/habitActions";
+import { useRouter } from "next/navigation";
+import { useConfettiOnBadge } from "../hooks/useConfettiOnBadge";
+import { BadgeUnlockModal } from "./BadgeUnlockModal";
+import HabitCardMenu from "./HabitCardMenu";
+import { IdentityPreview } from "@/components/shared/IdentityPreview";
+import { toast } from "sonner";
+
+export default function HabitsClient({ habits, primaryHabit, stats, badges, activeHabitsCount, tip, userId }: any) {
+  const router = useRouter();
+  const [loggingId, setLoggingId] = useState<string | null>(null);
+  const [justLoggedId, setJustLoggedId] = useState<string | null>(null);
+  const [newBadges, setNewBadges] = useState<{name: string, icon: string}[]>([]);
+
+  useConfettiOnBadge(newBadges);
+
+  const [optimisticStats, addOptimisticLog] = useOptimistic(
+    stats,
+    (state: any, newLog: any) => ({
+      ...state,
+      todayLogs: [...(state.todayLogs || []), newLog],
+      totalCompletions: (state.totalCompletions || 0) + 1,
+    })
+  );
+
+  const todayLogs = optimisticStats.todayLogs || [];
+
+  const completedTodayCount = todayLogs.length;
+  // Make sure we never divide by zero
+  const progressPercent = activeHabitsCount > 0 
+    ? Math.min(100, Math.round((completedTodayCount / activeHabitsCount) * 100)) 
+    : 0;
+
+  const handleLog = async (habitId: string) => {
+    if (loggingId) return;
+    
+    setLoggingId(habitId);
+    setJustLoggedId(habitId);
+    
+    // Fire optimistic UI update instantly
+    addOptimisticLog({ habitId, date: new Date() });
+
+    try {
+      const res = await logHabitCompletion(userId, habitId, false);
+      if (res.success) {
+        if (res.newBadges && res.newBadges.length > 0) {
+          setNewBadges(res.newBadges);
+          toast.success(`You unlocked ${res.newBadges.length} new badge${res.newBadges.length > 1 ? 's' : ''}!`);
+        } else {
+          confetti({
+            particleCount: 80,
+            spread: 60,
+            origin: { y: 0.6 },
+            colors: ['var(--color-primary)', 'var(--color-secondary)', '#fbbf24']
+          });
+          toast.success("Habit logged successfully!");
+        }
+        
+        router.refresh();
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoggingId(null);
+      setTimeout(() => setJustLoggedId(null), 1200);
+    }
+  };
+
+  const cardBaseClass = "bg-white/80 dark:bg-black/80 backdrop-blur-sm border border-border/50 rounded-[2rem] p-6 shadow-sm transition-all hover:shadow-md";
+
+  const renderBadgeIcon = (badgeName: string) => {
+    if (badgeName.includes('Streak')) return <Flame className="w-6 h-6 text-orange-500" />;
+    return <Trophy className="w-6 h-6 text-yellow-500" />;
+  };
+
+  return (
+    <motion.div 
+      className="flex flex-col gap-6 pb-12 relative"
+      initial={{ opacity: 0, y: 10 }} 
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+    >
+      <BadgeUnlockModal badges={newBadges} onClose={() => setNewBadges([])} />
+      
+      {/* Top Section: 2fr / 1fr Bento Grid on desktop, 1 col on mobile */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Left Column (2fr): Habit List */}
+        <div className={`lg:col-span-2 flex flex-col min-h-[400px] max-h-[600px] relative overflow-hidden ${cardBaseClass} p-0 sm:p-0`}>
+          <div className="absolute -top-24 -right-24 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
+          
+          <div className="p-6 border-b border-border/50 sticky top-0 bg-white/50 dark:bg-black/50 backdrop-blur-md z-10 flex items-center gap-3">
+            <div className="bg-primary/20 p-3 rounded-xl border border-primary/20">
+              <Zap className="w-6 h-6 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold text-foreground">Daily Habits</h2>
+              <p className="text-sm font-medium text-foreground/60">Check them off to build your identity.</p>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 custom-scrollbar">
+            {habits && habits.length > 0 ? (
+              habits.map((habit: any) => {
+                const isLoggedToday = todayLogs.some((l: any) => l.habitId === habit._id);
+                const isCurrentlyLogging = loggingId === habit._id;
+                const isJustLogged = justLoggedId === habit._id;
+
+                return (
+                  <motion.div 
+                    key={habit._id} 
+                    whileHover={{ scale: isLoggedToday ? 1 : 1.01, y: isLoggedToday ? 0 : -2 }}
+                    whileTap={{ scale: isLoggedToday ? 1 : 0.98 }}
+                    animate={isJustLogged ? { 
+                      scale: [1, 1.05, 1],
+                      backgroundColor: ['var(--color-card)', 'rgba(34, 197, 94, 0.2)', 'var(--color-card)'],
+                      boxShadow: ['none', '0 0 20px rgba(34, 197, 94, 0.4)', 'none']
+                    } : {}}
+                    transition={{ duration: 0.5 }}
+                    className={`group relative p-5 rounded-[2rem] border transition-all glass-panel ${
+                      isLoggedToday 
+                        ? 'bg-secondary/10 border-secondary/30 opacity-70' 
+                        : 'bg-background/40 border-border hover:border-primary/50'
+                    }`}
+                  >
+                    <div className="absolute top-4 right-4 sm:top-5 sm:right-[150px] z-10 hidden sm:block">
+                      <HabitCardMenu habit={habit} userId={userId} />
+                    </div>
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                      <div className="flex-1 pr-6">
+                        <div className="flex items-center justify-between sm:block">
+                          <h3 className={`text-xl font-bold mb-1 ${isLoggedToday ? 'text-foreground/70 line-through' : 'text-foreground'}`}>
+                            {habit.name}
+                          </h3>
+                          <div className="sm:hidden -mt-2 -mr-2">
+                            <HabitCardMenu habit={habit} userId={userId} />
+                          </div>
+                        </div>
+                        
+                        <div className="flex flex-wrap gap-2 text-sm mt-2">
+                          {habit.cue && (
+                            <span className="flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary font-semibold rounded-lg">
+                              <Target className="w-4 h-4" /> {habit.cue}
+                            </span>
+                          )}
+                          {habit.timeOfDay && (
+                            <span className="flex items-center gap-1.5 px-3 py-1 bg-secondary/20 text-foreground/80 font-semibold rounded-lg">
+                              ⏰ {habit.timeOfDay}
+                            </span>
+                          )}
+                        </div>
+                        
+                        {habit.tinyVersion && !isLoggedToday && (
+                          <p className="text-sm italic text-foreground/60 mt-3 border-l-2 border-primary/40 pl-3">
+                            Tiny version: {habit.tinyVersion}
+                          </p>
+                        )}
+                      </div>
+
+                      <motion.button
+                        whileHover={{ scale: isLoggedToday ? 1 : 1.05 }}
+                        whileTap={{ scale: isLoggedToday ? 1 : 0.95 }}
+                        onClick={() => handleLog(habit._id)}
+                        disabled={isCurrentlyLogging || isLoggedToday}
+                        className={`shrink-0 w-full sm:w-auto px-6 py-4 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${
+                          isLoggedToday 
+                            ? 'bg-secondary text-secondary-foreground border border-secondary shadow-inner cursor-default' 
+                            : 'bg-primary text-primary-foreground shadow-lg shadow-primary/30 hover:shadow-primary/50'
+                        }`}
+                      >
+                        {isLoggedToday ? (
+                          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", bounce: 0.6 }}>
+                            <Check className="w-6 h-6" />
+                          </motion.div>
+                        ) : (
+                          <>
+                            {isCurrentlyLogging || isJustLogged ? (
+                               <div className="w-6 h-6 border-4 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : <Check className="w-6 h-6" />}
+                            I did it!
+                          </>
+                        )}
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                );
+              })
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-center opacity-70 mt-12">
+                <div className="bg-secondary/40 p-6 rounded-full mb-4 inline-block">
+                  <BookOpen className="w-10 h-10 text-foreground/50" />
+                </div>
+                <p className="text-lg font-medium">No active habits found.<br/>Click 'New Habit' to build your system!</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column (1fr): Stats Stack */}
+        <div className="flex flex-col gap-6 lg:col-span-1">
+          
+          {/* Streak Card */}
+          <div className={`${cardBaseClass} bg-gradient-to-br from-white/90 to-orange-50/50 dark:from-black/90 dark:to-orange-950/20 border-orange-500/20 relative`}>
+            <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+              <Flame className="w-32 h-32 text-orange-500" />
+            </div>
+            <h3 className="text-xs font-bold text-foreground/50 uppercase tracking-widest mb-5">Streak</h3>
+            <div className="flex items-center justify-between relative z-10">
+              <div className="flex items-center gap-4">
+                <div className="bg-orange-500/20 p-4 rounded-full border border-orange-500/30">
+                  <Flame className="w-8 h-8 text-orange-500 drop-shadow-md" />
+                </div>
+                <div>
+                  <p className="text-4xl font-black text-foreground">{optimisticStats.currentStreak}</p>
+                  <p className="text-xs text-foreground/60 font-medium mt-1">Current Days</p>
+                </div>
+              </div>
+              <div className="text-center pr-2">
+                <p className="text-2xl font-bold text-foreground/80">{optimisticStats.longestStreak}</p>
+                <p className="text-xs text-foreground/50 font-medium">Best</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Progress Ring */}
+          <div className={`${cardBaseClass} flex flex-col items-center justify-center py-8 relative`}>
+            <h3 className="text-xs font-bold text-foreground/50 uppercase tracking-widest absolute top-6 left-6">Today's Progress</h3>
+            <div className="w-32 h-32 mt-6 relative">
+              <CircularProgressbar 
+                value={progressPercent} 
+                text={`${progressPercent}%`}
+                strokeWidth={10}
+                styles={buildStyles({
+                  textSize: '24px',
+                  pathColor: `var(--color-primary, #10b981)`,
+                  textColor: 'var(--color-foreground, #111827)',
+                  trailColor: 'var(--color-secondary, #e5e7eb)',
+                  pathTransitionDuration: 1,
+                })}
+              />
+            </div>
+            <p className="text-sm text-foreground/70 mt-6 font-medium">
+              {completedTodayCount} of {activeHabitsCount} habits completed
+            </p>
+          </div>
+
+          {/* Badge Wall */}
+          <div className={`${cardBaseClass} flex flex-col flex-1`}>
+            <h3 className="text-xs font-bold text-foreground/50 uppercase tracking-widest mb-4">Badge Wall</h3>
+            {badges?.length > 0 ? (
+              <div className="flex flex-row gap-3 overflow-x-auto pb-2 scrollbar-none snap-x">
+                {badges.map((badge: any, i: number) => {
+                  const badgeName = typeof badge === 'string' ? badge : badge.name;
+                  return (
+                   <div key={i} className="flex-shrink-0 flex flex-col items-center justify-center p-4 bg-secondary/30 rounded-2xl border border-secondary/50 snap-center min-w-[90px] transition-transform hover:scale-105">
+                     <div className="bg-background/80 rounded-full p-2 shadow-sm mb-3">
+                       {renderBadgeIcon(badgeName)}
+                     </div>
+                     <span className="text-xs font-semibold text-center leading-tight">{badgeName}</span>
+                   </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="flex-1 flex items-center justify-center text-center text-sm text-foreground/50 bg-secondary/30 rounded-xl border border-secondary/50 p-4">
+                Complete habits<br/>to earn badges!
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Section: 1fr / 1fr Bento Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-2">
+        
+        {/* Identity Preview Card */}
+        <div className={`${cardBaseClass} flex items-center justify-center`}>
+           <IdentityPreview 
+             totalCompletions={optimisticStats.totalCompletions || 0}
+             identityStatement={primaryHabit?.identityAnchor || "the architect of my future"}
+           />
+        </div>
+
+        {/* Atomic Tip Card */}
+        <div className={`${cardBaseClass} bg-gradient-to-r from-primary/10 via-secondary/20 to-primary/5 border-primary/20 flex flex-col justify-center`}>
+          <div className="flex items-start gap-5">
+            <div className="bg-primary/20 p-4 rounded-full shrink-0 border border-primary/20 shadow-sm">
+               <BookOpen className="w-8 h-8 text-primary" />
+            </div>
+            <div className="py-2">
+              <h3 className="text-xs font-bold text-primary mb-3 uppercase tracking-widest">Atomic Tip</h3>
+              <p className="text-xl font-medium text-foreground/90 italic tracking-wide leading-relaxed">"{tip}"</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </motion.div>
+  );
+}
+</file>
+
+<file path="app/dashboard/habits/hooks/useConfettiOnBadge.ts">
+'use client';
+import confetti from 'canvas-confetti';
+import { useEffect } from 'react';
+
+export function useConfettiOnBadge(newBadges: {name: string, icon: string}[]) {
+  useEffect(() => {
+    if (newBadges && newBadges.length > 0) {
+      confetti({
+        particleCount: 150,
+        spread: 80,
+        origin: { y: 0.6 },
+        colors: ['#84D2C5', '#FFB5A7', '#FFD166'],
+        disableForReducedMotion: true
+      });
+    }
+  }, [newBadges]);
+}
+</file>
+
+<file path="components/shared/IdentityPreview.tsx">
+'use client';
+import { motion, AnimatePresence } from 'motion/react';
+import { useState, useEffect } from 'react';
+
+interface IdentityPreviewProps {
+  totalCompletions: number;
+  goalCompletions?: number;
+  identityStatement: string;
+}
+
+export function IdentityPreview({ totalCompletions, goalCompletions = 200, identityStatement }: IdentityPreviewProps) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  const percent = Math.min(100, (totalCompletions / goalCompletions) * 100);
+  const filledCircles = Math.floor((percent / 100) * 30);
+  const nextTarget = filledCircles < 30 ? filledCircles : -1;
+
+  if (!identityStatement) return null;
+
+  return (
+    <div className="bg-card rounded-[2rem] border border-border p-6 sm:p-8 shadow-sm flex flex-col items-center hover:-translate-y-1 transition-transform duration-300 relative overflow-hidden group">
+      <div className="absolute inset-0 bg-gradient-to-t from-primary/5 to-transparent pointer-events-none" />
+      
+      <h3 className="font-bold text-foreground/70 mb-6 text-center text-lg sm:text-xl relative z-10">
+        Becoming: <span className="text-primary tracking-tight font-black">"{identityStatement}"</span>
+      </h3>
+      
+      <div className="grid grid-cols-10 sm:grid-cols-10 gap-1.5 sm:gap-2 mb-6 relative z-10 w-full max-w-sm justify-center">
+        {mounted && Array.from({ length: 30 }).map((_, i) => (
+          <motion.div
+            key={i}
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ delay: i * 0.02, type: 'spring', stiffness: 200 }}
+            className={`w-4 h-4 sm:w-6 sm:h-6 rounded-full transition-all duration-300 mx-auto ${
+              i < filledCircles 
+                ? 'bg-primary shadow-md hover:scale-125 hover:shadow-lg' 
+                : i === nextTarget 
+                  ? 'bg-primary/20 animate-pulse border border-primary/50' 
+                  : 'bg-secondary/30'
+            }`}
+          />
+        ))}
+        {!mounted && Array.from({ length: 30 }).map((_, i) => (
+          <div key={i} className={`w-4 h-4 sm:w-6 sm:h-6 rounded-full mx-auto ${i < filledCircles ? 'bg-primary' : 'bg-secondary/30'}`} />
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2 relative z-10">
+        <div className="w-full bg-secondary/30 rounded-full h-1.5 min-w-[120px] overflow-hidden">
+          <motion.div 
+            className="bg-primary h-full rounded-full" 
+            initial={{ width: 0 }}
+            animate={{ width: `${percent}%` }}
+            transition={{ duration: 1, delay: 0.5 }}
+          />
+        </div>
+        <p className="text-xs font-black text-primary uppercase tracking-widest min-w-[aukto]">
+          {Math.floor(percent)}%
+        </p>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="components/shared/SplashScreen.tsx">
+'use client';
+
+import { motion, AnimatePresence } from 'motion/react';
+import { useEffect, useState } from 'react';
+
+interface SplashScreenProps {
+  gifDurationMs?: number; // duration of your GIF in milliseconds (e.g., 3000 for 3 seconds)
+}
+
+export function SplashScreen({ gifDurationMs = 3000 }: SplashScreenProps) {
+  const [isVisible, setIsVisible] = useState(true);
+  const [isPageLoaded, setIsPageLoaded] = useState(false);
+  const [gifFinished, setGifFinished] = useState(false);
+
+  useEffect(() => {
+    // Check if page is already loaded
+    if (document.readyState === 'complete') {
+      setIsPageLoaded(true);
+    } else {
+      const handleLoad = () => setIsPageLoaded(true);
+      window.addEventListener('load', handleLoad);
+      return () => window.removeEventListener('load', handleLoad);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Timer for GIF duration
+    const timer = setTimeout(() => {
+      setGifFinished(true);
+    }, gifDurationMs);
+
+    return () => clearTimeout(timer);
+  }, [gifDurationMs]);
+
+  useEffect(() => {
+    // Hide splash only when both conditions are met
+    if (isPageLoaded && gifFinished) {
+      setIsVisible(false);
+    }
+  }, [isPageLoaded, gifFinished]);
+
+  return (
+    <AnimatePresence>
+      {isVisible && (
+        <motion.div
+          initial={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.5, ease: 'easeInOut' }}
+          className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background"
+        >
+          {/* Main Logo Animation */}
+          <motion.div
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{
+              type: 'spring',
+              stiffness: 300,
+              damping: 25,
+              delay: 0.1,
+            }}
+            className="relative"
+          >
+            <img
+              src="/splash-logo.gif"
+              alt="LifeOS Logo"
+              className="w-120 h-120 sm:w-120 sm:h-120 object-contain rounded-2xl"
+              // The GIF will loop automatically. We don't need to control it.
+            />
+          </motion.div>
+
+          {/* Loading Dots */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.7 }}
+            className="mt-8 flex gap-2"
+          >
+            {[0, 1, 2].map((i) => (
+              <motion.div
+                key={i}
+                animate={{ y: [0, -8, 0] }}
+                transition={{
+                  duration: 0.6,
+                  repeat: Infinity,
+                  delay: i * 0.15,
+                  ease: 'easeInOut',
+                }}
+                className="w-2 h-2 rounded-full bg-primary"
+              />
+            ))}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+</file>
+
+<file path="components/ui/sonner.tsx">
+"use client"
+
+import { useTheme } from "next-themes"
+import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+
+const Toaster = ({ ...props }: ToasterProps) => {
+  const { theme = "system" } = useTheme()
+
+  return (
+    <Sonner
+      theme={theme as ToasterProps["theme"]}
+      className="toaster group"
+      icons={{
+        success: (
+          <CircleCheckIcon className="size-4" />
+        ),
+        info: (
+          <InfoIcon className="size-4" />
+        ),
+        warning: (
+          <TriangleAlertIcon className="size-4" />
+        ),
+        error: (
+          <OctagonXIcon className="size-4" />
+        ),
+        loading: (
+          <Loader2Icon className="size-4 animate-spin" />
+        ),
+      }}
+      style={
+        {
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--popover-foreground)",
+          "--normal-border": "var(--border)",
+          "--border-radius": "var(--radius)",
+        } as React.CSSProperties
+      }
+      toastOptions={{
+        classNames: {
+          toast: "cn-toast",
+        },
+      }}
+      {...props}
+    />
+  )
+}
+
+export { Toaster }
+</file>
+
+<file path="lib/actions/habitActions.ts">
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { connectToDatabase } from '../db/mongodb';
+import Habit from '../db/models/Habit';
+import HabitLog from '../db/models/HabitLog';
+import User from '../db/models/User';
+
+export async function createHabit(data: any) {
+  try {
+    await connectToDatabase();
+    
+    const newHabit = new Habit(data);
+    await newHabit.save();
+    
+    revalidatePath('/'); // generic revalidation
+    return { success: true, habit: JSON.parse(JSON.stringify(newHabit)) };
+  } catch (error: any) {
+    console.error('Error creating habit:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function logHabitCompletion(userId: string, habitId: string, wasTinyVersion: boolean = false) {
+  try {
+    await connectToDatabase();
+
+    const today = new Date();
+
+    const log = new HabitLog({
+      userId,
+      habitId,
+      date: today,
+      wasTinyVersion,
+    });
+    
+    await log.save();
+
+    const streakRes = await updateStreakAndBadges(userId);
+    const statsRes = await getHabitStats(userId);
+    
+    revalidatePath('/');
+    return { 
+      success: true, 
+      log: JSON.parse(JSON.stringify(log)),
+      newBadges: streakRes?.newBadges || [],
+      stats: statsRes.success ? statsRes.stats : null
+    };
+  } catch (error: any) {
+    console.error('Error logging habit:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+async function updateStreakAndBadges(userId: string) {
+  try {
+    const user = await User.findById(userId);
+    if (!user) return { success: false };
+
+    // 1. Fetch all HabitLogs for the user
+    const allLogs = await HabitLog.find({ userId }).sort({ date: -1 }).lean();
+    
+    // Group logs by exact date to analyze streaks
+    const logDates = new Set<number>();
+    allLogs.forEach((log: any) => {
+      const d = new Date(log.date);
+      d.setHours(0,0,0,0);
+      logDates.add(d.getTime());
+    });
+
+    const uniqueDates = Array.from(logDates).sort((a, b) => b - a);
+
+    let currentStreak = 0;
+    let longestStreak = user.streakData?.longestStreak || 0;
+
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    // Current Streak logic: consecutive days ending yesterday or today
+    let checkDate = new Date(today);
+    if (!logDates.has(today.getTime()) && logDates.has(yesterday.getTime())) {
+      checkDate = new Date(yesterday);
+    }
+    
+    while (logDates.has(checkDate.getTime())) {
+      currentStreak++;
+      checkDate.setDate(checkDate.getDate() - 1);
+    }
+
+    // Longest Streak logic: calculate maximum consecutive segment over all time
+    let maxStreak = 0;
+    let currentCalcStreak = 0;
+    let prevDateStr: number | null = null;
+    
+    const ascDates = [...uniqueDates].reverse();
+    for (let i = 0; i < ascDates.length; i++) {
+      if (prevDateStr === null) {
+        currentCalcStreak = 1;
+      } else {
+        const diff = Math.round((ascDates[i] - prevDateStr) / (1000 * 3600 * 24));
+        if (diff === 1) {
+          currentCalcStreak++;
+        } else {
+          currentCalcStreak = 1; // reset streak if gap > 1 day
+        }
+      }
+      if (currentCalcStreak > maxStreak) maxStreak = currentCalcStreak;
+      prevDateStr = ascDates[i];
+    }
+    longestStreak = Math.max(longestStreak, maxStreak);
+
+    // Save streakData to User
+    if (!user.streakData) user.streakData = { currentStreak: 0, longestStreak: 0 };
+    user.streakData.currentStreak = currentStreak;
+    user.streakData.longestStreak = longestStreak;
+    user.streakData.lastLogDate = new Date();
+
+    // 2. Badges Evaluation
+    const existingBadges = user.badges?.map((b: any) => typeof b === 'string' ? b : b.name) || [];
+    const newBadges: { name: string, icon: string, earnedAt: Date }[] = [];
+
+    const awardBadge = (name: string, icon: string) => {
+      if (!existingBadges.includes(name)) {
+        const badgeObj = { name, icon, earnedAt: new Date() };
+        newBadges.push(badgeObj);
+        if (!user.badges) user.badges = [];
+        user.badges.push(badgeObj as any);
+        existingBadges.push(name);
+      }
+    };
+
+    const totalCompletions = allLogs.length;
+
+    // Check for Q2 Habits
+    const habits = await Habit.find({ userId }).lean();
+    const q2HabitIds = habits
+        .filter((h: any) => h.importance >= 4 && h.urgency <= 3)
+        .map((h: any) => h._id.toString());
+    
+    const q2LogCount = allLogs.filter((log: any) => q2HabitIds.includes(log.habitId.toString())).length;
+    const tinyLogCount = allLogs.filter((log: any) => log.wasTinyVersion).length;
+
+    if (currentStreak >= 3) awardBadge("Rising Star", "Sparkles");
+    if (currentStreak >= 7) awardBadge("Consistent", "Repeat");
+    if (currentStreak >= 30) awardBadge("Unstoppable", "Crown");
+    if (totalCompletions >= 50) awardBadge("Tiny Habit Champion", "Award");
+    if (q2LogCount >= 10) awardBadge("Q2 Master", "Target");
+    if (tinyLogCount >= 5) awardBadge("Tiny Habit Pro", "Ruler");
+
+    await user.save();
+    return { success: true, newBadges: JSON.parse(JSON.stringify(newBadges)) };
+
+  } catch (error) {
+    console.error("Error updating streak and badges:", error);
+    return { success: false, error };
+  }
+}
+
+export async function getUserHabits(userId: string) {
+  try {
+    await connectToDatabase();
+    const habits = await Habit.find({ userId, isActive: true }).lean();
+    return { success: true, habits: JSON.parse(JSON.stringify(habits)) };
+  } catch (error: any) {
+    console.error('Error getting user habits:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getHabitStats(userId: string) {
+  try {
+    await connectToDatabase();
+    
+    const user = await User.findById(userId).lean();
+    const allLogs = await HabitLog.find({ userId }).lean();
+    
+    const totalCompletions = allLogs.length;
+
+    const weeklyBreakdown = { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 };
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setHours(0,0,0,0);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    
+    const todayStart = new Date();
+    todayStart.setHours(0,0,0,0);
+
+    const todayLogs: any[] = [];
+    const weeklyLogs: any[] = [];
+
+    allLogs.forEach((log: any) => {
+      const d = new Date(log.date);
+      if (d >= sevenDaysAgo) {
+        const dayStr = dayNames[d.getDay()] as keyof typeof weeklyBreakdown;
+        if(dayStr in weeklyBreakdown) weeklyBreakdown[dayStr]++;
+        weeklyLogs.push({ habitId: log.habitId.toString(), date: log.date });
+      }
+      
+      const dStart = new Date(log.date);
+      dStart.setHours(0,0,0,0);
+      if (dStart.getTime() === todayStart.getTime()) {
+        todayLogs.push({ habitId: log.habitId.toString(), date: log.date });
+      }
+    });
+
+    return { 
+      success: true, 
+      stats: {
+        currentStreak: user?.streakData?.currentStreak || 0,
+        longestStreak: user?.streakData?.longestStreak || 0,
+        totalCompletions,
+        weeklyBreakdown,
+        todayLogs,
+        weeklyLogs
+      }
+    };
+  } catch (error: any) {
+    console.error('Error getting habit stats:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getBadges(userId: string) {
+  try {
+    await connectToDatabase();
+    const user = await User.findById(userId).lean();
+    
+    const badges = (user?.badges || []).map((b: any) => {
+      if (typeof b === 'string') return { name: b, icon: 'Award', earnedAt: new Date() };
+      return b;
+    });
+
+    return { success: true, badges: JSON.parse(JSON.stringify(badges)) };
+  } catch (error: any) {
+    console.error('Error getting badges:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function updateHabit(habitId: string, data: any) {
+  try {
+    await connectToDatabase();
+    const habit = await Habit.findByIdAndUpdate(habitId, data, { new: true });
+    revalidatePath('/');
+    return { success: true, habit: JSON.parse(JSON.stringify(habit)) };
+  } catch (error: any) {
+    console.error('Error updating habit:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function deleteHabit(habitId: string) {
+  try {
+    await connectToDatabase();
+    await Habit.findByIdAndUpdate(habitId, { isActive: false });
+    revalidatePath('/');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Error deleting habit:', error);
+    return { success: false, error: error.message };
+  }
+}
+</file>
+
+<file path="lib/constants/badgeIcons.ts">
+import { 
+  Sparkles, 
+  Repeat, 
+  Crown, 
+  Award, 
+  Target, 
+  Ruler,
+  type LucideIcon 
+} from 'lucide-react';
+
+export const badgeIconMap: Record<string, LucideIcon> = {
+  "Rising Star": Sparkles,
+  "Consistent": Repeat,
+  "Unstoppable": Crown,
+  "Tiny Habit Champion": Award,
+  "Q2 Master": Target,
+  "Tiny Habit Pro": Ruler,
+};
+</file>
+
+<file path="lib/constants/tips.ts">
+export const ATOMIC_HABITS_TIPS: string[] = [
+  "Improve by 1 percent daily: Small daily changes compound over time into remarkable results.",
+  "Focus on systems over goals: Goals are about the results you want, but systems are the processes that lead to those results.",
+  "Fix the inputs: When you solve problems at the systems level, the outputs will fix themselves.",
+  "Fall in love with the process: You don\'t have to wait until you reach a goal to be happy if you enjoy the system.",
+  "Focus on identity: The most effective way to change a habit is to focus on who you wish to become, not what you want to achieve.",
+  "Embody your desired identity: Every time you perform a good habit, you cast a vote for the type of person you want to be.",
+  "Prove it with small wins: Decide the type of person you want to be and prove it to yourself through small, consistent actions.",
+  "Survive the plateau: Breakthrough moments are the result of many previous actions building up potential, so be patient.",
+  "Embrace microevolutions: Meaningful change doesn\'t require radical shifts; it happens bit by bit, habit by habit.",
+  "Let your values drive the loop: Ensure your identity and principles guide your habits rather than just seeking a specific outcome.",
+  "Make the cue obvious: Environment is the invisible hand that shapes human behavior, so place visual cues in plain sight.",
+  "Fill out a Habits Scorecard: Make a list of your daily habits and rate them to bring awareness to your unconscious routines.",
+  "Use Pointing-and-Calling: Speak your actions and their outcomes aloud to raise your awareness of bad habits before you do them.",
+  "Set an implementation intention: Explicitly state your plan by saying, \'I will [BEHAVIOR] at [TIME] in [LOCATION]\'.",
+  "Utilize habit stacking: Pair a new habit with a current one by saying, \'After [CURRENT HABIT], I will [NEW HABIT]\'.",
+  "Tie habits to specific cues: The more tightly bound your new habit is to a specific cue, the more likely you are to act.",
+  "Leave visual reminders: If you want to take medication daily, place the bottle directly next to your bathroom faucet.",
+  "Design your environment for success: Redesign your living and working spaces to make cues for preferred habits highly visible.",
+  "Sprinkle triggers everywhere: Increase the odds of thinking about your habit by placing cues throughout your surroundings.",
+  "Assign one space to one use: Create dedicated zones for work, study, exercise, and relaxation to build stable behavioral contexts.",
+  "Avoid mixing contexts: When you mix the context of one habit with another, the easier habit will usually win out.",
+  "Build habits in new environments: It is easier to establish new routines when you step outside the spaces tied to your old habits.",
+  "Rely on the environment, not motivation: You don\'t need heroic willpower if you design a space that prompts good behavior naturally.",
+  "Make the best choice the most obvious one: If healthy food is the first thing you see, you are more likely to eat it.",
+  "Recognize that context is the cue: Over time, habits associate not just with a single trigger, but with the entire surrounding context.",
+  "Make bad habits invisible: One of the most practical ways to eliminate a bad habit is to reduce exposure to its cue.",
+  "Remove distracting devices: If you waste time on your phone, leave it in another room while you work.",
+  "Unfollow negative influences: Stop following social media accounts that trigger feelings of jealousy or inadequacy.",
+  "Keep temptations out of sight: If you want to stop eating junk food, remove it from your kitchen counters and pantry.",
+  "Cut bad habits at the source: Self-control is a short-term strategy; fixing your environment provides long-term behavioral defense.",
+  "Make it attractive: The more attractive an opportunity is, the more likely it is to become habit-forming.",
+  "Use temptation bundling: Link an action you want to do with an action you need to do.",
+  "Combine stacking and bundling: Use the formula, \'After [CURRENT HABIT], I will [HABIT I NEED]. After [HABIT I NEED], I will [HABIT I WANT]\'.",
+  "Leverage the dopamine spike: Anticipation of a reward often motivates action more than the reward itself.",
+  "Join a supportive culture: Surround yourself with people where your desired behavior is the normal behavior.",
+  "Find a tribe with common ground: Join a group where you share other interests besides just the new habit to foster belonging.",
+  "Imitate the close: We naturally pick up the habits of our friends and family, so curate your inner circle carefully.",
+  "Imitate the many: Recognize your natural desire to fit in and use group norms to reinforce your positive habits.",
+  "Imitate the powerful: We are drawn to behaviors that earn respect and status, so emulate the habits of people you admire.",
+  "Transform shared identity into personal identity: Staying part of a group helps sustain a habit long after you achieve the initial goal.",
+  "Make bad habits unattractive: Highlight the benefits of avoiding a bad habit to reprogram your brain.",
+  "Change \'have to\' to \'get to\': Reframe your obligations as opportunities to quickly make hard habits more attractive.",
+  "Reframe exercise: Instead of viewing workouts as a chore, see them as a way to build endurance and get fast.",
+  "Reframe saving money: View living below your means not as a sacrifice, but as a way to increase your future purchasing power.",
+  "Transform anxiety into excitement: Reframe pre-performance nerves as an adrenaline rush that helps you concentrate.",
+  "Create a motivation ritual: Perform a short routine you love immediately before doing a difficult habit.",
+  "Identify the underlying motive: Realize that cravings are just specific manifestations of deeper, ancient desires.",
+  "Find better solutions: If a bad habit is currently solving a problem like stress, consciously seek a healthier habit to replace it.",
+  "Change your predictions: The cause of a habit is the prediction that precedes it; alter how you interpret cues to change your feelings.",
+  "Associate bad habits with negative feelings: Strip away the false benefits of your vices to make them less enticing.",
+  "Make it easy: The less energy a habit requires, the more likely it is to occur.",
+  "Prioritize action over motion: Stop endlessly planning and researching; take actual steps that produce a result.",
+  "Focus on repetitions, not time: Habits are formed by how often you perform them, not how long you have been doing them.",
+  "Follow the Law of Least Effort: Naturally gravitate toward the option that requires the least amount of work to build consistency.",
+  "Reduce environmental friction: Remove the obstacles and unnecessary steps between you and your good habits.",
+  "Practice addition by subtraction: Eliminate wasted effort and distractions from your workspace to make focus easier.",
+  "Prime the environment for future use: Organize your space so it is immediately ready for the next action you want to take.",
+  "Set out tools in advance: If you want to draw more, put your pencils and notebooks on your desk within easy reach.",
+  "Master the decisive moments: Optimize the small choices that act as a fork in the road and dictate the rest of your day.",
+  "Implement the Two-Minute Rule: Scale any new habit down so it takes two minutes or less to complete.",
+  "Focus on the gateway habit: Don\'t try to run a marathon immediately; focus entirely on the habit of putting on your running shoes.",
+  "Standardize before you optimize: You cannot improve a habit that doesn\'t exist, so master the art of just showing up first.",
+  "Stop while it\'s still easy: When starting a habit, force yourself to stop after two minutes to keep it from feeling like a chore.",
+  "Use habit shaping: Gradually scale up your two-minute habit by mastering intermediate phases before moving to the next level.",
+  "Automate your habits: Invest in technology and onetime purchases that lock in your future behavior effortlessly.",
+  "Make bad habits difficult: Increase the friction and number of steps between you and your unwanted behaviors.",
+  "Unplug the television: If you watch too much TV, unplug it and remove the remote batteries after every use.",
+  "Create a commitment device: Make a choice in the present that restricts your actions in the future to lock in good behavior.",
+  "Use onetime choices to your advantage: Buy a water filter or smaller plates to automatically improve your daily habits.",
+  "Outsource tasks to technology: Let meal delivery, automatic savings, or website blockers remove the need for daily willpower.",
+  "Make it satisfying: You are more likely to repeat a behavior if the ending is rewarding and pleasurable.",
+  "Understand the Cardinal Rule: What is immediately rewarded is repeated; what is immediately punished is avoided.",
+  "Bridge the delayed-return gap: Since human brains prioritize instant gratification, add an immediate reward to long-term habits.",
+  "Reward yourself instantly: After completing a difficult habit, give yourself a small, immediate positive reinforcement.",
+  "Make avoidance visible: If trying to save money, move funds into a dedicated account every time you skip a purchase.",
+  "Align rewards with identity: Ensure your short-term rewards do not conflict with the long-term identity you are building.",
+  "Use a habit tracker: Keep a visual record of your behaviors, like crossing off days on a calendar, to see your progress.",
+  "Don\'t break the chain: Focus entirely on keeping your habit streak alive rather than obsessing over the final outcome.",
+  "Track to trigger the next action: Recording your last action creates an obvious visual cue that reminds you to act again.",
+  "Measure to stay honest: A habit tracker overcomes our tendency to have a distorted, overly positive view of our own behavior.",
+  "Never miss twice: If life interrupts your routine, make it your primary goal to get back on track the very next day.",
+  "Avoid the all-or-nothing trap: A terrible workout is still better than a missed one; do not put up a zero.",
+  "Value the bad days: Pushing through sluggish days maintains your compound gains and firmly reaffirms your identity.",
+  "Beware of Goodhart\'s Law: When a measure becomes a target, it ceases to be a good measure; keep tracking in its proper perspective.",
+  "Seek nonscale victories: If a primary metric isn\'t moving, look for other signs of progress like better mood or increased energy.",
+  "Make bad habits unsatisfying: Add an instant and painful cost to your unwanted behaviors.",
+  "Get an accountability partner: Knowing that someone else is watching your behavior can be a powerful deterrent against slacking off.",
+  "Create a habit contract: Write down your commitment and agree to a painful punishment if you fail to follow through.",
+  "Leverage social pressure: We care deeply about what others think of us, so use that natural desire to stay accountable.",
+  "Sign on the dotted line: Adding a signature to your habit contract indicates seriousness and prevents immediate slacking.",
+  "Align with your genetics: Habits are easier to perform and more satisfying when they align with your natural inclinations and abilities.",
+  "Play a game that favors you: Direct your effort toward areas that both excite you and match your natural skills.",
+  "Shape habits around your personality: If you are an introvert, you might build different habits than an extrovert, and that\'s perfectly fine.",
+  "Explore then exploit: Try many different activities early on, then focus your energy on the ones that yield the best results.",
+  "Rewrite the rules: If you cannot win by being the absolute best, win by combining your unique skills to be completely different.",
+  "Utilize the Goldilocks Rule: Stay engaged by working on challenges of just manageable difficulty, right on the edge of your abilities.",
+  "Fall in love with boredom: The greatest threat to success is not failure, but getting bored with the routine.",
+  "Act despite your mood: Professionals step up and put in the reps even when it is annoying or painful; amateurs let life get in the way.",
+  "Combine habits and deliberate practice: Once a skill becomes automatic, return to effortful practice to reach the next level of mastery.",
+  "Reflect and review regularly: Perform an Annual Review or Integrity Report to remain conscious of your performance and avoid complacency.",
+  "Redefine your identity flexibly: Don\'t tie your whole identity to a single belief or role, so you don\'t lose yourself when circumstances change.",
+  "Infinite riches are all around you if you will open your mental eyes and behold the treasure house of infinity within you.",
+  "Draw forth whatever you want from the gold mine of infinite intelligence within you.",
+  "Discover the master secret of the ages, which is the marvelous, miracle-working power found in your own subconscious mind.",
+  "Decide now to make your life grander, greater, richer, and nobler than ever before.",
+  "Attract the ideal companion or business partner through the boundless wisdom of your subconscious mind.",
+  "Understand that whatever you impress on your subconscious mind is expressed on the screen of space as condition, experience, and event.",
+  "Answer your prayers by cooperating with nature, because your subconscious mind works according to the universal law of belief.",
+  "Believe in the way your mind works, because the law of your mind is simply the law of belief.",
+  "Busy your mind with concepts of harmony and health, and wonders will happen in your life.",
+  "Think good, and good follows; think evil, and evil follows.",
+  "Know that your subconscious mind does not argue with you, as it simply accepts what your conscious mind decrees.",
+  "Never say \'I can\'t afford it\', because your subconscious mind takes you at your word and ensures you lack the money.",
+  "Change your thoughts, and you will change your destiny.",
+  "Take charge of your conscious mind, which acts as the \'watchman at the gate\' to protect your subconscious from false impressions.",
+  "Reject negative statements from others, because a suggestion has no power in and of itself unless it is accepted mentally by you.",
+  "Choose life, love, health, and happiness, because you have the ultimate capacity to choose your reactions.",
+  "Establish a positive major premise in your thinking, because your mind works like a syllogism and will manifest your core assumptions.",
+  "Stop setting up obstacles in your conscious mind, because doing so blocks the wisdom and intelligence resident in your subconscious.",
+  "Trust that your subconscious mind is always working, controlling your heartbeat, blood circulation, and digestion without conscious effort.",
+  "Realize you are always writing on the book of life, because what you write on the inside is experienced on the outside.",
+  "Guard against thinking negatively, destructively, or viciously, because these thoughts generate destructive emotions that must find an outlet.",
+  "Understand that your vitality, body, and financial status represent a perfect reflection of the idea you have of yourself.",
+  "Do not interfere with your body\'s normal rhythm through worry, anxiety, or fear.",
+  "Wipe out all negative patterns by continuously feeding your subconscious mind life-giving thoughts.",
+  "Claim that the healing presence is flowing through you as harmony, health, peace, joy, and abundance.",
+  "Remember that all disease originates in the mind, and nothing appears on the body without a corresponding mental pattern.",
+  "Release the healing principle resident in your subconscious, which can and will heal your mind and body of all disease.",
+  "Imagine the end desired and feel its reality so the infinite life principle can respond to your conscious choice.",
+  "Stop believing in things that hurt or harm you, and believe instead in perfect health, prosperity, and divine guidance.",
+  "Practice scientific prayer by synchronizing the harmonious and intelligent functions of your conscious and subconscious minds.",
+  "Move from fear to faith and expectancy, because any method that achieves this will release healing power.",
+  "Give your subconscious mind something good to work on as you sleep, because its kinetic action continues throughout the night.",
+  "Cease talking about your ailments or giving them a name, because they draw life entirely from your attention and fear.",
+  "Be mindful of your mental imagery, because your thoughts act as the blueprint for building your life.",
+  "Build a new mental blueprint by silently realizing peace, harmony, joy, and good will in the present moment.",
+  "Accept an image in your mind first, because your mind cannot move from thought to reality without a clear mental picture.",
+  "Visualize vividly what you desire, for what you form in your imagination is as real as any part of your body.",
+  "Condense your desired goal into a brief phrase, and repeat it over and over as a lullaby to easily engrave it on your memory.",
+  "Hold a mental picture backed by faith, and your subconscious mind will inevitably bring it to pass.",
+  "Enter into a sleepy, drowsy state to reduce conscious effort to a minimum and successfully impregnate your subconscious.",
+  "Maintain a thankful heart, because it is always close to the creative forces of the universe.",
+  "Affirm your desires as absolute truth, and as you maintain this attitude, you will receive your answer.",
+  "Realize that power goes into your words precisely according to the feeling and faith behind them.",
+  "Generate electronic waves of harmony and peace by simply thinking of the love and glory of God.",
+  "Live beyond narrow limits by making full use of your subconscious, which constitutes over 90 percent of your mental life.",
+  "Listen to your intuition, because your subconscious speaks to you through impulses, hunches, and urges.",
+  "Trust your subjective self, because it works continuously for the general good and reflects an innate principle of harmony.",
+  "Remake yourself physically by changing your thoughts, keeping in mind that you build a completely new body every eleven months.",
+  "Remember that it is normal to be healthy, and it is abnormal to be sick.",
+  "Stay in tune with the innate principle of harmony by aligning your thoughts with the creative principle of your subconscious.",
+  "Avoid the principal reasons for failure, which are a lack of confidence and using too much mental effort.",
+  "Never try to compel your subconscious mind using willpower, because it responds only to faith and conscious acceptance.",
+  "Decree health and prosperity effortlessly, remembering that relaxation is the key to subconscious demonstration.",
+  "Feel the happy solution to your problem, because feeling is the absolute touchstone of all subconscious manifestation.",
+  "Reconcile your desires and your imagination, because when they are in conflict, your imagination will invariably win.",
+  "Avoid intense mental effort, because it is self-defeating and will invariably result in the opposite of what you desire.",
+  "Use the sleepy state to avoid mental conflict, allowing you to smoothly pass your desires to your subconscious.",
+  "Understand that wealth is a state of mind, which is simply a subconscious conviction on the part of the individual.",
+  "Build a wealth consciousness by continually depositing the idea of abundance into your mentality.",
+  "Repeat the words \'Wealth\' and \'Success\' slowly and quietly, allowing their tremendous power to anchor your mind.",
+  "Cultivate the feeling of wealth, because the feeling of wealth always produces more wealth.",
+  "Stop signing blank checks by making fearful statements like \'There is a shortage\' or \'There is not enough to go around\'.",
+  "Deposit thoughts of prosperity daily, and your subconscious mind will give you compound interest.",
+  "Realize your wealth is not dependent on external symbols like stocks or bonds, but on the infinite ideas within your subconscious.",
+  "Never criticize or condemn those who have more money, as doing so is the quickest way to cause your own wealth to fly away.",
+  "Rejoice in the prosperity of others, because entertaining envious thoughts places you in a very negative position and repels wealth.",
+  "Lull yourself to sleep with the single word \'Wealth\', and you will be amazed as abundance flows to you.",
+  "Claim your right to be rich, as money is a symbol of exchange that brings freedom, beauty, luxury, and refinement.",
+  "Treat poverty like a mental disease, because there is absolutely no virtue in being broke or impoverished.",
+  "Cleanse your mind of superstitious beliefs about money, and never regard it as evil or filthy.",
+  "Declare that you love money and use it wisely, releasing it with joy so it returns to you multiplied.",
+  "Operate the law of attraction by seeing the end result, which automatically wills the means to the realization of that end.",
+  "Never silently resent your employer or your salary, because you are subconsciously severing your ties with your organization.",
+  "Accept the abundant life in your own mind, entering fully into the mood of opulence.",
+  "Take the first step to success by finding what you love to do, and then dedicating yourself to doing it.",
+  "Specialize in your chosen field of work, striving to know more about it than anyone else.",
+  "Ensure your desires are not entirely selfish, because true success must also serve and benefit humanity.",
+  "Prioritize your peace of mind, because without it, any accumulated wealth does not constitute true success.",
+  "Imagine your objective clearly and consistently, and you will be provided with the necessities to achieve it.",
+  "Act as though you already are what you want to be, living the role wholeheartedly to impress your subconscious.",
+  "Remember that your conscious mind is the starter, and your subconscious mind is the powerful motor that does the work.",
+  "Make your outer actions conform to your inner visions, knowing that the outside mirrors the inside.",
+  "Trust that what you are seeking is also seeking you, effectively freeing your mind from competition and anxiety.",
+  "Mentally participate in the reality of the successful state, repeating the word \'success\' until it becomes a deep conviction.",
+  "Turn your perplexing problems over to your subconscious prior to sleep if you cannot solve them objectively during the day.",
+  "Recognize guidance when it comes as an inner awareness, an overpowering hunch, or a feeling where you simply know that you know.",
+  "Remember that your subconscious never rests or sleeps, as it is perpetually active and controlling your vital forces.",
+  "Value your sleep as a spiritual recharge, because adequate rest is completely essential for producing joy and vitality.",
+  "Realize that tomorrow\'s events are already in your subconscious, created entirely by your habitual thinking and beliefs.",
+  "Understand that no disaster is predetermined or foreordained, and you can mold your own future through scientific prayer.",
+  "Recognize that ignorance of mental laws is the root cause of marital trouble, and praying together will keep you together.",
+  "Attract your ideal partner by impressing your subconscious mind with the exact qualities and characteristics you desire in them.",
+  "Acknowledge that divorce takes place first in the mind, long before any legal proceedings ever begin.",
+  "Never try to make your spouse over into a second edition of yourself, as this arouses resentment and destroys their self-esteem.",
+  "Understand that happiness is a state of mind, and you have the absolute freedom to choose it every single day.",
+  "Realize there is no external block to your happiness, because the only obstacles exist in your own thought life and mental imagery.",
+  "Bring forth and practice what is best in you, because the happiest people are those who express the highest virtues.",
+  "Apply the inner meaning of the Golden Rule: as you want men to think and feel about you, think and feel about them in like manner.",
+  "Understand that to forgive all is to understand all, freeing yourself from the belief that others can mar your happiness.",
+  "Forgive others first, because you cannot really forgive yourself completely until you release those who have hurt you.",
+  "Tackle the real cause of bad habits like alcoholism, which is rooted deeply in negative and destructive thinking.",
+  "Do the exact thing you are afraid to do, and the death of that fear is absolutely certain.",
+  "Remember you were born with only the fear of falling and the fear of noise; all other fears were artificially acquired.",
+  "Welcome advancing years joyfully, because age is not just the flight of years, but the dawn of true wisdom.",
+  "Refuse to grow old in your thought life, because you grow old only when you cease to dream and lose your hunger for new truths.",
+  "Treat retirement as a new venture and challenge, rather than seeing it as the end of your productive usefulness.",
+  "Reject the lie of decrepitude and senility, and boldly get a vision of yourself as happy, radiant, successful, and powerful.",
+  "Transform your limitations into questions: Instead of lazily saying \'I can\'t afford it,\' which shuts down your brain, ask \'How can I afford it?\' to force your brain to search for answers. Similarly, use your subconscious by affirming, \'I can do all things through the power of my subconscious mind\'.",
+  "Focus on systems, not just outcomes: You do not rise to the level of your goals, but rather you fall to the level of your systems. Fix the inputs and the outputs will fix themselves.",
+  "Emotions drive behavior: People often let fear and greed dictate their financial lives, acting emotionally instead of using their heads. Learn to be an observer of your emotions, and use your mind and emotions in your favor rather than against yourself.",
+  "Action always beats inaction: The most effective form of learning is practice, not planning. Remember that the real world rewards the bold, not just the smart.",
+  "Your thoughts are creative: The law of life is the law of belief, meaning whatever your conscious mind assumes and believes to be true, your subconscious mind will accept and bring to pass.",
+  "The 1% Rule: Habits are the compound interest of self-improvement; getting 1 percent better every day compounds into remarkable results over time.",
+  "Focus on identity: The most effective way to change your habits is to focus not on what you want to achieve, but on who you wish to become. Every action you take is a vote for the type of person you wish to become.",
+  "Use the Implementation Intention: Give your new habits a time and a space to live by stating, \'I will [BEHAVIOR] at [TIME] in [LOCATION]\'.",
+  "Utilize Habit Stacking: Capitalize on the momentum of existing routines by using the formula, \'After [CURRENT HABIT], I will [NEW HABIT]\'.",
+  "Redesign your environment: Make the cues of good habits obvious and visible, and make the cues of your bad habits invisible.",
+  "The Diderot Effect: Recognize that human behavior often follows a chain reaction where one action or purchase triggers the next.",
+  "Employ Temptation Bundling: Make hard habits more attractive by linking an action you need to do with an action you want to do.",
+  "Leverage the group: Join a culture where your desired behavior is the normal behavior, and you already share something in common with the group.",
+  "Reframe your mindset: Change \'have to\' to \'get to\' to highlight the benefits of your habits; for example, reframe \'I need to go run\' as \'It\'s time to build endurance and get fast\'.",
+  "Reduce friction: Prime your environment for future use to decrease the number of steps between you and your good habits.",
+  "The Two-Minute Rule: Stop procrastinating by scaling any new habit down so that it takes two minutes or less to do.",
+  "Standardize before you optimize: You cannot improve a habit that doesn\'t exist, so master the art of just showing up first.",
+  "Use a Commitment Device: Lock in future good behavior by making a choice in the present that restricts your actions, like leaving your wallet at home to avoid fast food.",
+  "Don\'t break the chain: Use a visual habit tracker, like crossing off days on a calendar, to keep your habit streak alive and provide clear evidence of progress.",
+  "Never miss twice: If life interrupts your routine, make it your primary goal to get back on track immediately, as missing twice is the start of a new bad habit.",
+  "The Goldilocks Rule: Experience peak motivation by working on challenges of just manageable difficulty, right on the edge of your current abilities.",
+  "The treasure house within: There is a gold mine within you from which you can extract everything you need to live life gloriously and joyously.",
+  "The Watchman at the Gate: Your conscious mind acts as a watchman to protect your subconscious from false impressions and negative suggestions.",
+  "The Passing-Over Technique: Enter a sleepy, reverie-like state to reduce conscious effort and successfully impregnate your subconscious with your request.",
+  "The Mental Movie Method: The subconscious mind will bring to pass any picture held in the mind and backed by faith; act as though you already are what you want to be.",
+  "The Thank-You Technique: Lift your heart to a point of acceptance by repeating \'Thank you, Father\' for your desires even before they objectively materialize.",
+  "The Sleep Technique: Your subconscious never sleeps; turn over your perplexities to it prior to sleep and it will evolve an answer for you.",
+  "Banish fear with autosuggestion: If you have stage fright, isolate yourself three times a day and confidently affirm \'I sing beautifully, I am poised, serene, and calm\'.",
+  "Build a wealth consciousness: Lull yourself to sleep at night repeating the single word \'Wealth\' quietly and feelingly to draw abundance to you.",
+  "Do not sign blank checks: When you say \'There is not enough to go around\' or \'I will lose the house,\' your subconscious takes these as requests and brings them to pass.",
+  "Avoid envy and jealousy: Condemning the wealth of others is the quickest way to cause wealth to take wings and fly away from you; instead, rejoice in the prosperity of others.",
+  "Poverty is a mental disease: Cleanse your mind of all superstitious beliefs about money; never regard it as evil or filthy, because you lose what you condemn.",
+  "The Law of Substitution: Overcome bad habits and fears by immediately shifting your imagination to the joy of freedom and peace of mind.",
+  "The Acid Test for Forgiveness: To completely heal, you must fully and freely forgive; if hearing good news about your offender still causes a sting, the roots of hatred are still in your mind.",
+  "Welcome the advancing years: Age is not the flight of years, but the dawn of wisdom; refuse to be hypnotized by propaganda about decrepitude and senility.",
+  "Rule Number One: You must understand the difference between an asset and a liability, and focus entirely on buying assets.",
+  "Identify assets correctly: An asset puts money in your pocket, while a liability is something that takes money out of your pocket.",
+  "Your house is not an asset: While the middle class views their home as their greatest investment, it is actually a liability because it takes money out of your pocket through expenses and mortgages.",
+  "The Rich don\'t work for money: The poor and middle class spend their lives working for a paycheck; the rich learn how to have money work hard for them.",
+  "Mind your own business: Do not confuse your profession with your business; keep your daytime job, but build your asset column with real estate, stocks, and intellectual property.",
+  "Buy luxuries last, not first: The middle class buys luxuries on credit to look rich, while the true rich build their asset column first and use the generated income to buy their luxuries.",
+  "Leverage the power of corporations: Employees earn, get taxed, and spend what is left; corporations earn, spend everything they can legally, and are taxed on what is left.",
+  "Develop your Financial IQ: Focus on four main technical skills: accounting (reading numbers), investing (money making money), understanding markets (supply and demand), and the law (tax advantages).",
+  "Work to learn, don\'t work for money: Seek jobs for the skills you will acquire—especially in sales, marketing, and communication—rather than just the paycheck.",
+  "Face failure like a Texan: Failure defeats losers, but it inspires winners; if you want to win, you must be unafraid to lose and use disasters as opportunities to get smarter.",
+  "Don\'t be a Chicken Little: Overcome the cynicism and noise that says \'the sky is falling\'; cynics criticize, but winners analyze to find opportunities everyone else missed.",
+  "Pay yourself first: Demonstrate immense self-discipline by allocating money to your asset column before paying your monthly expenses, letting the pressure of creditors inspire your financial genius.",
+  "Pay your brokers well: A professional broker provides priceless information and makes you money; the more money they make, the more money you make.",
+  "Be an \'Indian Giver\' in investing: Always ask \'How fast do I get my money back?\' and secure an upside or a piece of the action for free (like land or stock shares) to limit your risk.",
+  "Give and you shall receive: Whether it is money, a smile, love, or sales, if you want something, you first need to give it away, and it will come back in buckets."
+];
+</file>
+
+<file path="lib/db/models/Habit.ts">
+import mongoose, { Document, Model } from 'mongoose';
+
+export interface IHabit extends Document {
+  userId: mongoose.Types.ObjectId;
+  name: string;
+  identityAnchor?: string;
+  importance?: number;
+  urgency?: number;
+  duration?: '<15min' | '15-60min' | '>1hr';
+  cue?: string;
+  cueType?: 'afterHabit' | 'time' | 'location';
+  temptationBundle?: string;
+  tinyVersion?: string;
+  rewardPreference?: string;
+  timeOfDay?: string;
+  location?: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const HabitSchema = new mongoose.Schema({
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  name: {
+    type: String,
+    required: true,
+  },
+  identityAnchor: String,
+  importance: {
+    type: Number,
+    min: 1,
+    max: 5,
+  },
+  urgency: {
+    type: Number,
+    min: 1,
+    max: 5,
+  },
+  duration: {
+    type: String,
+    enum: ['<15min', '15-60min', '>1hr'],
+  },
+  cue: String,
+  cueType: {
+    type: String,
+    enum: ['afterHabit', 'time', 'location'],
+  },
+  temptationBundle: String,
+  tinyVersion: String,
+  rewardPreference: String,
+  timeOfDay: String,
+  location: String,
+  isActive: {
+    type: Boolean,
+    default: true,
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  }
+}, {
+  timestamps: true,
+});
+
+export default (mongoose.models.Habit as Model<IHabit>) || mongoose.model<IHabit>('Habit', HabitSchema);
+</file>
+
+<file path="lib/db/models/HabitLog.ts">
+import mongoose, { Document, Model } from 'mongoose';
+
+export interface IHabitLog extends Document {
+  userId: mongoose.Types.ObjectId;
+  habitId: mongoose.Types.ObjectId;
+  date: Date;
+  completedAt: Date;
+  wasTinyVersion: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const HabitLogSchema = new mongoose.Schema({
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  habitId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Habit',
+    required: true,
+  },
+  date: {
+    type: Date,
+    required: true,
+  },
+  completedAt: {
+    type: Date,
+    default: Date.now,
+  },
+  wasTinyVersion: {
+    type: Boolean,
+    default: false,
+  }
+}, {
+  timestamps: true,
+});
+
+export default (mongoose.models.HabitLog as Model<IHabitLog>) || mongoose.model<IHabitLog>('HabitLog', HabitLogSchema);
+</file>
+
+<file path="lib/db/models/WeeklyReview.ts">
+import mongoose, { Document, Model } from 'mongoose';
+
+export interface IWeeklyReview extends Document {
+  userId: mongoose.Types.ObjectId;
+  weekStart: Date;
+  reflections?: string;
+  insights?: string[];
+  quadrantHours?: {
+    Q1?: number;
+    Q2?: number;
+    Q3?: number;
+    Q4?: number;
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const WeeklyReviewSchema = new mongoose.Schema({
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  weekStart: {
+    type: Date,
+    required: true,
+  },
+  reflections: String,
+  insights: [String],
+  quadrantHours: {
+    Q1: Number,
+    Q2: Number,
+    Q3: Number,
+    Q4: Number,
+  }
+}, {
+  timestamps: true,
+});
+
+export default (mongoose.models.WeeklyReview as Model<IWeeklyReview>) || mongoose.model<IWeeklyReview>('WeeklyReview', WeeklyReviewSchema);
+</file>
+
+<file path="AGENTS.md">
+<!-- BEGIN:nextjs-agent-rules -->
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+
+# LifeOS Project Rules for AI Agents
+
+## Tech Stack
+- Next.js 15 with App Router (use `app/` directory, not `src/`)
+- TypeScript (strict mode)
+- Tailwind CSS v4 (CSS-first config with `@theme` in `globals.css`)
+- MongoDB with Mongoose (models in `lib/db/models/`)
+- Auth.js v5 (NextAuth) for authentication
+
+## Code Quality
+- Use async/await instead of callbacks
+- Validate API inputs with Zod
+- Never commit secrets (`.env.local` is in `.gitignore`)
+- Use `'use client'` only for components with interactivity
+
+## File Structure
+- `app/` - Next.js pages and API routes
+- `components/` - Reusable UI components
+- `lib/db/` - MongoDB connection and models
+- `lib/db/models/` - Mongoose schemas
+
+## Git Conventions
+- Feature branches: `feature/module-name`
+- Commit messages: `feat(module): description`
+
+## Testing (Future)
+- Unit tests for all API routes
+- Component tests for interactive UI
+<!-- END:nextjs-agent-rules -->
+</file>
+
+<file path="app/api/auth/[...nextauth]/route.ts">
+// app/api/auth/[...nextauth]/route.ts
+import { handlers } from "@/auth";
+export const { GET, POST } = handlers;
+</file>
+
+<file path="app/auth/signin/page.tsx">
+// app/auth/signin/page.tsx
+import { signIn } from "@/auth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FcGoogle } from "react-icons/fc";
+
+export default function SignInPage() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-md animate-bounce-in">
+        <CardHeader className="text-center">
+          <CardTitle className="text-3xl text-primary">LifeOS</CardTitle>
+          <CardDescription>Sign in to your personal execution system</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form
+            action={async () => {
+              "use server";
+              await signIn("google", { redirectTo: "/dashboard" });
+            }}
+          >
+            <Button type="submit" variant="outline" className="w-full gap-2">
+              <FcGoogle className="h-5 w-5" />
+              Sign in with Google
+            </Button>
+          </form>
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
+            <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-2 text-muted">Or</span></div>
+          </div>
+          <form
+            action={async (formData) => {
+              "use server";
+              await signIn("credentials", {
+                email: formData.get("email"),
+                password: formData.get("password"),
+                redirectTo: "/dashboard",
+              });
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium">Email</label>
+              <input type="email" name="email" id="email" required className="mt-1 block w-full rounded-lg border border-border bg-card px-3 py-2 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            </div>
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium">Password</label>
+              <input type="password" name="password" id="password" required className="mt-1 block w-full rounded-lg border border-border bg-card px-3 py-2 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            </div>
+            <Button type="submit" className="w-full bg-primary text-white hover:bg-primary-dark">Sign in</Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+</file>
+
+<file path="app/dashboard/expenses/page.tsx">
+'use client';
+
+export default function ExpensesPage() {
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-6">Expenses</h1>
+      <div className="space-y-4">
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Sample Expense</h2>
+          <p className="text-gray-600">This is a placeholder expense item</p>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Another Expense</h2>
+          <p className="text-gray-600">This is another placeholder expense</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="app/dashboard/habits/page.tsx">
+import { auth } from "@/auth";
+import { redirect } from "next/navigation";
+import { getUserHabits, getHabitStats, getBadges } from "@/lib/actions/habitActions";
+import HabitsClient from "./components/HabitsClient";
+import CreateHabitModal from "./components/CreateHabitModal";
+import EisenhowerMatrix from "./components/EisenhowerMatrix";
+import { VibeToggle } from "@/components/shared/VibeToggle";
+import { ATOMIC_HABITS_TIPS } from "@/lib/constants/tips";
+import { Toaster } from "sonner";
+
+export default async function HabitsDashboardPage() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    redirect("/login");
+  }
+
+  const userId = session.user.id;
+
+  // Fetch data in parallel
+  const [habitsRes, statsRes, badgesRes] = await Promise.all([
+    getUserHabits(userId),
+    getHabitStats(userId),
+    getBadges(userId)
+  ]);
+
+  const habits = habitsRes.success ? habitsRes.habits : [];
+  const stats = statsRes.success 
+    ? statsRes.stats 
+    : { currentStreak: 0, longestStreak: 0, totalCompletions: 0, weeklySummary: { completedHabits: 0, logs: [] } };
+  const badges = badgesRes.success ? badgesRes.badges : [];
+
+  // Pick a random atomic tip on the server to prevent hydration mismatch for random
+  const randomTip = ATOMIC_HABITS_TIPS[Math.floor(Math.random() * ATOMIC_HABITS_TIPS.length)];
+
+  // We no longer strictly isolate todayHabit, we pass all habits!
+  // But we still pass the first Q2 habit as a highlighted anchor if needed by Identity preview
+  const primaryHabit = habits.find((h: any) => h.importance >= 4 && h.urgency <= 3) || habits[0] || null;
+
+  return (
+    <div className="flex flex-col gap-8 p-6 lg:p-8 h-full w-full bg-background overflow-y-auto">
+      
+      {/* Header section */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mt-2">
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold flex items-center gap-3 tracking-tight">
+            Good morning, {session.user.name?.split(' ')[0] || 'Friend'} 
+            <span className="text-2xl animate-pulse">✨</span>
+          </h1>
+          <p className="text-base text-foreground/60 font-medium">Let's build those systems today.</p>
+        </div>
+        
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full border border-primary/20 shadow-sm text-sm font-bold tracking-wide">
+            🏆 {badges.length} <span className="hidden sm:inline">Badges</span>
+          </div>
+          <CreateHabitModal userId={userId} />
+          {/* <VibeToggle /> can be placed here if it exists globally, though there is a sidebar usually. But requested here. */}
+          <VibeToggle />
+        </div>
+      </div>
+
+      <HabitsClient 
+        habits={habits}
+        primaryHabit={primaryHabit}
+        stats={stats}
+        badges={badges}
+        activeHabitsCount={habits.length}
+        tip={randomTip}
+        userId={userId}
+      />
+
+      <EisenhowerMatrix initialHabits={habits} />
+      <Toaster position="bottom-center" toastOptions={{ className: 'bg-card text-foreground border-border font-sans rounded-xl' }} />
+    </div>
+  );
+}
+</file>
+
+<file path="app/dashboard/layout.tsx">
+// app/dashboard/layout.tsx
+import { Sidebar } from '@/components/layout/Sidebar';
+import { auth } from '@/auth';
+import { redirect } from 'next/navigation';
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth();
+  if (!session) redirect('/auth/signin');
+  return (
+    <div className="flex min-h-screen">
+      <Sidebar />
+      <main className="flex-1 ml-64 p-6">
+        <div className="max-w-7xl mx-auto animate-slide-up">{children}</div>
+      </main>
+    </div>
+  );
+}
+</file>
+
+<file path="app/dashboard/page.tsx">
+'use client';
+
+export default function DashboardPage() {
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Tasks</h2>
+          <p className="text-2xl font-bold">0</p>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Expenses</h2>
+          <p className="text-2xl font-bold">$0</p>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Habits</h2>
+          <p className="text-2xl font-bold">0</p>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Reminders</h2>
+          <p className="text-2xl font-bold">0</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="app/dashboard/reminders/page.tsx">
+'use client';
+
+export default function RemindersPage() {
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-6">Reminders</h1>
+      <div className="space-y-4">
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Sample Reminder</h2>
+          <p className="text-gray-600">This is a placeholder reminder item</p>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Another Reminder</h2>
+          <p className="text-gray-600">This is another placeholder reminder</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="app/dashboard/tasks/page.tsx">
+'use client';
+
+export default function TasksPage() {
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-6">Tasks</h1>
+      <div className="space-y-4">
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Sample Task</h2>
+          <p className="text-gray-600">This is a placeholder task item</p>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow border">
+          <h2 className="font-semibold mb-2">Another Task</h2>
+          <p className="text-gray-600">This is another placeholder task</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="app/layout.tsx">
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+// Make sure the import matches EXACTLY the filename
+import { SplashScreen } from "@/components/shared/SplashScreen";
+// NOT SPlashScreen, NOT splashscreen
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "LifeOS - Personal Execution System",
+  description: "One system that tracks what you should do, what you did, and how you live",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full flex flex-col">
+        <SplashScreen minimumVisible={2000} />
+        {children}
+      </body>
+    </html>
+  );
+}
+</file>
+
+<file path="app/page.tsx">
+import Image from "next/image";
+
+export default function Home() {
+  return (
+    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
+      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
+        <Image
+          className="dark:invert"
+          src="/next.svg"
+          alt="Next.js logo"
+          width={100}
+          height={20}
+          priority
+        />
+        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
+          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
+            To get started, edit the page.tsx file.
+          </h1>
+          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
+            Looking for a starting point or more instructions? Head over to{" "}
+            <a
+              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
+              className="font-medium text-zinc-950 dark:text-zinc-50"
+            >
+              Templates
+            </a>{" "}
+            or the{" "}
+            <a
+              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
+              className="font-medium text-zinc-950 dark:text-zinc-50"
+            >
+              Learning
+            </a>{" "}
+            center.
+          </p>
+        </div>
+        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
+          <a
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
+            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Image
+              className="dark:invert"
+              src="/vercel.svg"
+              alt="Vercel logomark"
+              width={16}
+              height={16}
+            />
+            Deploy Now
+          </a>
+          <a
+            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
+            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Documentation
+          </a>
+        </div>
+      </main>
+    </div>
+  );
+}
+</file>
+
+<file path="auth.config.ts">
+import type { NextAuthConfig } from "next-auth";
+
+export const authConfig = {
+  providers: [],
+  pages: { signIn: "/auth/signin", newUser: "/auth/register" },
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) token.id = user.id;
+      return token;
+    },
+    async session({ session, token }) {
+      if (session.user) session.user.id = token.id as string;
+      return session;
+    },
+  },
+} satisfies NextAuthConfig;
+</file>
+
+<file path="auth.ts">
+// auth.ts
+import NextAuth from "next-auth";
+import Google from "next-auth/providers/google";
+import Credentials from "next-auth/providers/credentials";
+import { MongoDBAdapter } from "@auth/mongodb-adapter";
+import clientPromise from "@/lib/mongodb-adapter";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import User from "@/lib/db/models/User";
+import { connectToDatabase } from "@/lib/db/mongodb";
+import { authConfig } from "./auth.config";
+
+export const { handlers, signIn, signOut, auth } = NextAuth({
+  ...authConfig,
+  adapter: MongoDBAdapter(clientPromise),
+  session: { strategy: "jwt" },
+  providers: [
+    Google({
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    }),
+    Credentials({
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" }
+      },
+      async authorize(credentials) {
+        const parsed = z.object({
+          email: z.string().email(),
+          password: z.string().min(6)
+        }).safeParse(credentials);
+
+        if (!parsed.success) throw new Error("Invalid format");
+
+        const { email, password } = parsed.data;
+        await connectToDatabase();
+        const user = await User.findOne({ email });
+
+        if (!user || !user.password) throw new Error("No user found");
+        const isValid = await bcrypt.compare(password, user.password);
+        if (!isValid) throw new Error("Invalid password");
+
+        return { id: user._id.toString(), email: user.email, name: user.name };
+      }
+    })
+  ]
+});
+</file>
+
+<file path="CLAUDE.md">
+@AGENTS.md
+</file>
+
+<file path="components.json">
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "radix-nova",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "app/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "rtl": false,
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils",
+    "ui": "@/components/ui",
+    "lib": "@/lib",
+    "hooks": "@/hooks"
+  },
+  "menuColor": "default",
+  "menuAccent": "subtle",
+  "registries": {}
+}
+</file>
+
+<file path="components/layout/Sidebar.tsx">
+// components/layout/Sidebar.tsx
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { LayoutDashboard, CheckSquare, Wallet, Flame, Bell, Settings, LogOut } from 'lucide-react';
+import { signOut } from 'next-auth/react';
+import Image from 'next/image';
+
+const navItems = [
+  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Tasks', href: '/dashboard/tasks', icon: CheckSquare },
+  { name: 'Expenses', href: '/dashboard/expenses', icon: Wallet },
+  { name: 'Habits', href: '/dashboard/habits', icon: Flame },
+  { name: 'Reminders', href: '/dashboard/reminders', icon: Bell },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside className="fixed left-0 top-0 z-40 h-screen w-64 bg-card border-r border-border p-4 flex flex-col">
+      <div className="flex items-center gap-2 px-2 py-4 mb-6">
+        <Image
+          src="/logo-p.png"
+          alt="LifeOS Logo"
+          width={140}
+          height={100}
+          className="rounded-2xl"
+        />
+      </div>
+      <nav className="flex-1 space-y-1">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = pathname === item.href;
+          return (
+            <Link key={item.href} href={item.href}>
+              <Button variant={isActive ? "secondary" : "ghost"} className={`w-full justify-start gap-3 rounded-xl ${isActive ? 'bg-secondary-light text-foreground' : ''}`}>
+                <Icon className="h-5 w-5" />
+                {item.name}
+              </Button>
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="pt-4 border-t border-border space-y-2">
+        <Button variant="ghost" className="w-full justify-start gap-3 rounded-xl"><Settings className="h-5 w-5" />Settings</Button>
+        <Button variant="ghost" className="w-full justify-start gap-3 rounded-xl text-error hover:text-error" onClick={() => signOut()}><LogOut className="h-5 w-5" />Sign Out</Button>
+      </div>
+    </aside>
+  );
+}
+</file>
+
+<file path="components/shared/VibeToggle.tsx">
+// components/shared/VibeToggle.tsx
+'use client';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+
+const vibes = [
+  { id: 'beast', label: 'Beast', color: 'bg-red-500' },
+  { id: 'chill', label: 'Chill', color: 'bg-blue-500' },
+  { id: 'low_energy', label: 'Low Energy', color: 'bg-gray-500' },
+];
+
+export function VibeToggle() {
+  const [currentVibe, setCurrentVibe] = useState('chill');
+  return (
+    <div className="flex gap-2 bg-card border border-border rounded-full p-1">
+      {vibes.map((vibe) => (
+        <Button key={vibe.id} variant={currentVibe === vibe.id ? 'default' : 'ghost'} className={`rounded-full px-4 py-1 text-sm ${currentVibe === vibe.id ? vibe.color : ''}`} onClick={() => setCurrentVibe(vibe.id)}>
+          {vibe.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+</file>
+
+<file path="components/tasks/TaskCompleteButton.tsx">
+// components/tasks/TaskCompleteButton.tsx
+'use client';
+import confetti from 'canvas-confetti';
+
+export function TaskCompleteButton() {
+  const handleComplete = () => {
+    confetti({ particleCount: 80, spread: 55, origin: { y: 0.6 }, colors: ['#84D2C5', '#FFB5A7', '#FFD166'], startVelocity: 15, gravity: 0.8 });
+    // Add completion logic here
+  };
+  return <button onClick={handleComplete} className="bg-primary text-white rounded-full px-4 py-2 btn-squeeze">Complete Task</button>;
+}
+</file>
+
+<file path="components/ui/avatar.tsx">
+"use client"
+
+import * as React from "react"
+import { Avatar as AvatarPrimitive } from "radix-ui"
+
+import { cn } from "@/lib/utils"
+
+function Avatar({
+  className,
+  size = "default",
+  ...props
+}: React.ComponentProps<typeof AvatarPrimitive.Root> & {
+  size?: "default" | "sm" | "lg"
+}) {
+  return (
+    <AvatarPrimitive.Root
+      data-slot="avatar"
+      data-size={size}
+      className={cn(
+        "group/avatar relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-6 dark:after:mix-blend-lighten",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function AvatarImage({
+  className,
+  ...props
+}: React.ComponentProps<typeof AvatarPrimitive.Image>) {
+  return (
+    <AvatarPrimitive.Image
+      data-slot="avatar-image"
+      className={cn(
+        "aspect-square size-full rounded-full object-cover",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function AvatarFallback({
+  className,
+  ...props
+}: React.ComponentProps<typeof AvatarPrimitive.Fallback>) {
+  return (
+    <AvatarPrimitive.Fallback
+      data-slot="avatar-fallback"
+      className={cn(
+        "flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function AvatarBadge({ className, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="avatar-badge"
+      className={cn(
+        "absolute right-0 bottom-0 z-10 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground bg-blend-color ring-2 ring-background select-none",
+        "group-data-[size=sm]/avatar:size-2 group-data-[size=sm]/avatar:[&>svg]:hidden",
+        "group-data-[size=default]/avatar:size-2.5 group-data-[size=default]/avatar:[&>svg]:size-2",
+        "group-data-[size=lg]/avatar:size-3 group-data-[size=lg]/avatar:[&>svg]:size-2",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function AvatarGroup({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="avatar-group"
+      className={cn(
+        "group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function AvatarGroupCount({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="avatar-group-count"
+      className={cn(
+        "relative flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm text-muted-foreground ring-2 ring-background group-has-data-[size=lg]/avatar-group:size-10 group-has-data-[size=sm]/avatar-group:size-6 [&>svg]:size-4 group-has-data-[size=lg]/avatar-group:[&>svg]:size-5 group-has-data-[size=sm]/avatar-group:[&>svg]:size-3",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export {
+  Avatar,
+  AvatarImage,
+  AvatarFallback,
+  AvatarGroup,
+  AvatarGroupCount,
+  AvatarBadge,
+}
+</file>
+
+<file path="components/ui/button.tsx">
+import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
+import { Slot } from "radix-ui"
+
+import { cn } from "@/lib/utils"
+
+const buttonVariants = cva(
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        outline:
+          "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+        ghost:
+          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+        destructive:
+          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default:
+          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        icon: "size-8",
+        "icon-xs":
+          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm":
+          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
+        "icon-lg": "size-9",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
+
+function Button({
+  className,
+  variant = "default",
+  size = "default",
+  asChild = false,
+  ...props
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+  }) {
+  const Comp = asChild ? Slot.Root : "button"
+
+  return (
+    <Comp
+      data-slot="button"
+      data-variant={variant}
+      data-size={size}
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
+  )
+}
+
+export { Button, buttonVariants }
+</file>
+
+<file path="components/ui/card.tsx">
+import * as React from "react"
+
+import { cn } from "@/lib/utils"
+
+function Card({
+  className,
+  size = "default",
+  ...props
+}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+  return (
+    <div
+      data-slot="card"
+      data-size={size}
+      className={cn(
+        "group/card flex flex-col gap-4 overflow-hidden rounded-xl bg-card py-4 text-sm text-card-foreground ring-1 ring-foreground/10 has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-header"
+      className={cn(
+        "group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-t-xl px-4 group-data-[size=sm]/card:px-3 has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-4 group-data-[size=sm]/card:[.border-b]:pb-3",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-title"
+      className={cn(
+        "font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+function CardAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-action"
+      className={cn(
+        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function CardContent({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-content"
+      className={cn("px-4 group-data-[size=sm]/card:px-3", className)}
+      {...props}
+    />
+  )
+}
+
+function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-footer"
+      className={cn(
+        "flex items-center rounded-b-xl border-t bg-muted/50 p-4 group-data-[size=sm]/card:p-3",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export {
+  Card,
+  CardHeader,
+  CardFooter,
+  CardTitle,
+  CardAction,
+  CardDescription,
+  CardContent,
+}
+</file>
+
+<file path="components/ui/dialog.tsx">
+"use client"
+
+import * as React from "react"
+import { Dialog as DialogPrimitive } from "radix-ui"
+
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { XIcon } from "lucide-react"
+
+function Dialog({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}
+
+function DialogTrigger({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+}
+
+function DialogPortal({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Portal>) {
+  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+}
+
+function DialogClose({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Close>) {
+  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+}
+
+function DialogOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  return (
+    <DialogPrimitive.Overlay
+      data-slot="dialog-overlay"
+      className={cn(
+        "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DialogContent({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  showCloseButton?: boolean
+}) {
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        className={cn(
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          className
+        )}
+        {...props}
+      >
+        {children}
+        {showCloseButton && (
+          <DialogPrimitive.Close data-slot="dialog-close" asChild>
+            <Button
+              variant="ghost"
+              className="absolute top-2 right-2"
+              size="icon-sm"
+            >
+              <XIcon
+              />
+              <span className="sr-only">Close</span>
+            </Button>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  )
+}
+
+function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-header"
+      className={cn("flex flex-col gap-2", className)}
+      {...props}
+    />
+  )
+}
+
+function DialogFooter({
+  className,
+  showCloseButton = false,
+  children,
+  ...props
+}: React.ComponentProps<"div"> & {
+  showCloseButton?: boolean
+}) {
+  return (
+    <div
+      data-slot="dialog-footer"
+      className={cn(
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      {showCloseButton && (
+        <DialogPrimitive.Close asChild>
+          <Button variant="outline">Close</Button>
+        </DialogPrimitive.Close>
+      )}
+    </div>
+  )
+}
+
+function DialogTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) {
+  return (
+    <DialogPrimitive.Title
+      data-slot="dialog-title"
+      className={cn(
+        "font-heading text-base leading-none font-medium",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DialogDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+  return (
+    <DialogPrimitive.Description
+      data-slot="dialog-description"
+      className={cn(
+        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+}
+</file>
+
+<file path="components/ui/dropdown-menu.tsx">
+"use client"
+
+import * as React from "react"
+import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
+
+import { cn } from "@/lib/utils"
+import { CheckIcon, ChevronRightIcon } from "lucide-react"
+
+function DropdownMenu({
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+}
+
+function DropdownMenuPortal({
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>) {
+  return (
+    <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
+  )
+}
+
+function DropdownMenuTrigger({
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+    />
+  )
+}
+
+function DropdownMenuContent({
+  className,
+  align = "start",
+  sideOffset = 4,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  return (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        data-slot="dropdown-menu-content"
+        sideOffset={sideOffset}
+        align={align}
+        className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) w-(--radix-dropdown-menu-trigger-width) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
+        {...props}
+      />
+    </DropdownMenuPrimitive.Portal>
+  )
+}
+
+function DropdownMenuGroup({
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Group>) {
+  return (
+    <DropdownMenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
+  )
+}
+
+function DropdownMenuItem({
+  className,
+  inset,
+  variant = "default",
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
+  inset?: boolean
+  variant?: "default" | "destructive"
+}) {
+  return (
+    <DropdownMenuPrimitive.Item
+      data-slot="dropdown-menu-item"
+      data-inset={inset}
+      data-variant={variant}
+      className={cn(
+        "group/dropdown-menu-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-7 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DropdownMenuCheckboxItem({
+  className,
+  children,
+  checked,
+  inset,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem> & {
+  inset?: boolean
+}) {
+  return (
+    <DropdownMenuPrimitive.CheckboxItem
+      data-slot="dropdown-menu-checkbox-item"
+      data-inset={inset}
+      className={cn(
+        "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className
+      )}
+      checked={checked}
+      {...props}
+    >
+      <span
+        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        data-slot="dropdown-menu-checkbox-item-indicator"
+      >
+        <DropdownMenuPrimitive.ItemIndicator>
+          <CheckIcon
+          />
+        </DropdownMenuPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </DropdownMenuPrimitive.CheckboxItem>
+  )
+}
+
+function DropdownMenuRadioGroup({
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
+  return (
+    <DropdownMenuPrimitive.RadioGroup
+      data-slot="dropdown-menu-radio-group"
+      {...props}
+    />
+  )
+}
+
+function DropdownMenuRadioItem({
+  className,
+  children,
+  inset,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & {
+  inset?: boolean
+}) {
+  return (
+    <DropdownMenuPrimitive.RadioItem
+      data-slot="dropdown-menu-radio-item"
+      data-inset={inset}
+      className={cn(
+        "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className
+      )}
+      {...props}
+    >
+      <span
+        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        data-slot="dropdown-menu-radio-item-indicator"
+      >
+        <DropdownMenuPrimitive.ItemIndicator>
+          <CheckIcon
+          />
+        </DropdownMenuPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </DropdownMenuPrimitive.RadioItem>
+  )
+}
+
+function DropdownMenuLabel({
+  className,
+  inset,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Label> & {
+  inset?: boolean
+}) {
+  return (
+    <DropdownMenuPrimitive.Label
+      data-slot="dropdown-menu-label"
+      data-inset={inset}
+      className={cn(
+        "px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:pl-7",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DropdownMenuSeparator({
+  className,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>) {
+  return (
+    <DropdownMenuPrimitive.Separator
+      data-slot="dropdown-menu-separator"
+      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      {...props}
+    />
+  )
+}
+
+function DropdownMenuShortcut({
+  className,
+  ...props
+}: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="dropdown-menu-shortcut"
+      className={cn(
+        "ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DropdownMenuSub({
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>) {
+  return <DropdownMenuPrimitive.Sub data-slot="dropdown-menu-sub" {...props} />
+}
+
+function DropdownMenuSubTrigger({
+  className,
+  inset,
+  children,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & {
+  inset?: boolean
+}) {
+  return (
+    <DropdownMenuPrimitive.SubTrigger
+      data-slot="dropdown-menu-sub-trigger"
+      data-inset={inset}
+      className={cn(
+        "flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-7 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      <ChevronRightIcon className="ml-auto" />
+    </DropdownMenuPrimitive.SubTrigger>
+  )
+}
+
+function DropdownMenuSubContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  return (
+    <DropdownMenuPrimitive.SubContent
+      data-slot="dropdown-menu-sub-content"
+      className={cn("z-50 min-w-[96px] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
+      {...props}
+    />
+  )
+}
+
+export {
+  DropdownMenu,
+  DropdownMenuPortal,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+}
+</file>
+
+<file path="components/ui/separator.tsx">
+"use client"
+
+import * as React from "react"
+import { Separator as SeparatorPrimitive } from "radix-ui"
+
+import { cn } from "@/lib/utils"
+
+function Separator({
+  className,
+  orientation = "horizontal",
+  decorative = true,
+  ...props
+}: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
+  return (
+    <SeparatorPrimitive.Root
+      data-slot="separator"
+      decorative={decorative}
+      orientation={orientation}
+      className={cn(
+        "shrink-0 bg-border data-horizontal:h-px data-horizontal:w-full data-vertical:w-px data-vertical:self-stretch",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export { Separator }
+</file>
+
+<file path="components/ui/sheet.tsx">
+"use client"
+
+import * as React from "react"
+import { Dialog as SheetPrimitive } from "radix-ui"
+
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { XIcon } from "lucide-react"
+
+function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+}
+
+function SheetTrigger({
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
+  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
+}
+
+function SheetClose({
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Close>) {
+  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
+}
+
+function SheetPortal({
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Portal>) {
+  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
+}
+
+function SheetOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+  return (
+    <SheetPrimitive.Overlay
+      data-slot="sheet-overlay"
+      className={cn(
+        "fixed inset-0 z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function SheetContent({
+  className,
+  children,
+  side = "right",
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Content> & {
+  side?: "top" | "right" | "bottom" | "left"
+  showCloseButton?: boolean
+}) {
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        data-slot="sheet-content"
+        data-side={side}
+        className={cn(
+          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-[side=bottom]:data-open:slide-in-from-bottom-10 data-[side=left]:data-open:slide-in-from-left-10 data-[side=right]:data-open:slide-in-from-right-10 data-[side=top]:data-open:slide-in-from-top-10 data-closed:animate-out data-closed:fade-out-0 data-[side=bottom]:data-closed:slide-out-to-bottom-10 data-[side=left]:data-closed:slide-out-to-left-10 data-[side=right]:data-closed:slide-out-to-right-10 data-[side=top]:data-closed:slide-out-to-top-10",
+          className
+        )}
+        {...props}
+      >
+        {children}
+        {showCloseButton && (
+          <SheetPrimitive.Close data-slot="sheet-close" asChild>
+            <Button
+              variant="ghost"
+              className="absolute top-3 right-3"
+              size="icon-sm"
+            >
+              <XIcon
+              />
+              <span className="sr-only">Close</span>
+            </Button>
+          </SheetPrimitive.Close>
+        )}
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  )
+}
+
+function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-header"
+      className={cn("flex flex-col gap-0.5 p-4", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-footer"
+      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+      {...props}
+    />
+  )
+}
+
+function SheetTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Title>) {
+  return (
+    <SheetPrimitive.Title
+      data-slot="sheet-title"
+      className={cn(
+        "font-heading text-base font-medium text-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function SheetDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Description>) {
+  return (
+    <SheetPrimitive.Description
+      data-slot="sheet-description"
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  )
+}
+
+export {
+  Sheet,
+  SheetTrigger,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetFooter,
+  SheetTitle,
+  SheetDescription,
+}
+</file>
+
+<file path="eslint.config.mjs">
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  // Override default ignores of eslint-config-next.
+  globalIgnores([
+    // Default ignores of eslint-config-next:
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+  ]),
+]);
+
+export default eslintConfig;
+</file>
+
+<file path="lib/db/models/User.ts">
+import mongoose, { Document, Model } from 'mongoose';
+
+export interface IUser extends Document {
+  name: string;
+  email: string;
+  password?: string;
+  image?: string;
+  hasCompletedTutorial: boolean;
+  assessment?: {
+    answers: number[];
+    recommendedFocus: string;
+  };
+  identity?: {
+    statement: string;
+    avatarType: string;
+  };
+  streakData?: {
+    currentStreak: number;
+    longestStreak: number;
+    lastLogDate?: Date;
+  };
+  badges?: {
+    name: string;
+    icon: string;
+    earnedAt: Date;
+  }[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const UserSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+  },
+  email: {
+    type: String,
+    required: true,
+    unique: true,
+  },
+  password: {
+    type: String,
+    required: false, // Optional for OAuth users
+  },
+  image: {
+    type: String,
+    required: false,
+  },
+  hasCompletedTutorial: {
+    type: Boolean,
+    default: false,
+  },
+  assessment: {
+    answers: [{ type: Number }],
+    recommendedFocus: String,
+  },
+  identity: {
+    statement: String,
+    avatarType: String,
+  },
+  streakData: {
+    currentStreak: { type: Number, default: 0 },
+    longestStreak: { type: Number, default: 0 },
+    lastLogDate: Date,
+  },
+  badges: [{
+    name: String,
+    icon: String,
+    earnedAt: { type: Date, default: Date.now },
+  }]
+}, {
+  timestamps: true,
+});
+
+export default (mongoose.models.User as Model<IUser>) || mongoose.model<IUser>('User', UserSchema);
+</file>
+
+<file path="lib/db/mongodb.ts">
+// lib/db/mongodb.ts
+import mongoose from 'mongoose';
+
+const MONGODB_URI = process.env.MONGODB_URI!;
+if (!MONGODB_URI) throw new Error('MONGODB_URI missing');
+
+declare global {
+  var mongoose: {
+    conn: mongoose.Mongoose | null;
+    promise: Promise<mongoose.Mongoose> | null;
+  };
+}
+
+let cached = global.mongoose;
+if (!cached) {
+  cached = global.mongoose = { conn: null, promise: null };
+}
+
+export async function connectToDatabase() {
+  if (cached.conn) return cached.conn;
+  if (!cached.promise) {
+    cached.promise = mongoose.connect(MONGODB_URI, { bufferCommands: false });
+  }
+  cached.conn = await cached.promise;
+  return cached.conn;
+}
+</file>
+
+<file path="lib/mongodb-adapter.ts">
+// lib/mongodb-adapter.ts
+import { MongoClient } from "mongodb";
+
+if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI missing");
+const uri = process.env.MONGODB_URI;
+const options = {};
+
+let client;
+let clientPromise: Promise<MongoClient>;
+
+if (process.env.NODE_ENV === "development") {
+  const globalWithMongo = global as typeof globalThis & {
+    _mongoClientPromise?: Promise<MongoClient>;
+  };
+  if (!globalWithMongo._mongoClientPromise) {
+    client = new MongoClient(uri, options);
+    globalWithMongo._mongoClientPromise = client.connect();
+  }
+  clientPromise = globalWithMongo._mongoClientPromise;
+} else {
+  client = new MongoClient(uri, options);
+  clientPromise = client.connect();
+}
+
+export default clientPromise;
+</file>
+
+<file path="lib/utils.ts">
+import { clsx, type ClassValue } from "clsx"
+import { twMerge } from "tailwind-merge"
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+</file>
+
+<file path="middleware.ts">
+// middleware.ts
+import NextAuth from "next-auth";
+import { authConfig } from "@/auth.config";
+import { NextResponse } from "next/server";
+
+const { auth } = NextAuth(authConfig);
+
+export default auth((req) => {
+  const isLoggedIn = !!req.auth;
+  const isAuthRoute = req.nextUrl.pathname.startsWith("/auth");
+  const isOnDashboard = req.nextUrl.pathname.startsWith("/dashboard");
+  const isRoot = req.nextUrl.pathname === "/";
+
+  // 1. Landing page redirects
+  if (isRoot) {
+    if (isLoggedIn) {
+      return NextResponse.redirect(new URL("/dashboard", req.url));
+    } else {
+      return NextResponse.redirect(new URL("/auth/signin", req.url));
+    }
+  }
+
+  // 2. Prevent logged in users from seeing auth pages (signin/register)
+  if (isAuthRoute) {
+    if (isLoggedIn) {
+      return NextResponse.redirect(new URL("/dashboard", req.url));
+    }
+    return NextResponse.next();
+  }
+
+  // 3. Prevent logged out users from seeing dashboard pages
+  if (isOnDashboard && !isLoggedIn) {
+    return NextResponse.redirect(new URL("/auth/signin", req.url));
+  }
+  
+  return NextResponse.next();
+});
+
+export const config = { 
+  // Math on all paths except api, _next/static, _next/image, and favicon.ico
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"]
+};
+</file>
+
+<file path="next.config.ts">
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  /* config options here */
+};
+
+export default nextConfig;
+</file>
+
+<file path="postcss.config.mjs">
+const config = {
+  plugins: {
+    "@tailwindcss/postcss": {},
+  },
+};
+
+export default config;
+</file>
+
+<file path="public/file.svg">
+<svg fill="none" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 13.5V5.41a1 1 0 0 0-.3-.7L9.8.29A1 1 0 0 0 9.08 0H1.5v13.5A2.5 2.5 0 0 0 4 16h8a2.5 2.5 0 0 0 2.5-2.5m-1.5 0v-7H8v-5H3v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1M9.5 5V2.12L12.38 5zM5.13 5h-.62v1.25h2.12V5zm-.62 3h7.12v1.25H4.5zm.62 3h-.62v1.25h7.12V11z" clip-rule="evenodd" fill="#666" fill-rule="evenodd"/></svg>
+</file>
+
+<file path="public/globe.svg">
+<svg fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><g clip-path="url(#a)"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.27 14.1a6.5 6.5 0 0 0 3.67-3.45q-1.24.21-2.7.34-.31 1.83-.97 3.1M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16m.48-1.52a7 7 0 0 1-.96 0H7.5a4 4 0 0 1-.84-1.32q-.38-.89-.63-2.08a40 40 0 0 0 3.92 0q-.25 1.2-.63 2.08a4 4 0 0 1-.84 1.31zm2.94-4.76q1.66-.15 2.95-.43a7 7 0 0 0 0-2.58q-1.3-.27-2.95-.43a18 18 0 0 1 0 3.44m-1.27-3.54a17 17 0 0 1 0 3.64 39 39 0 0 1-4.3 0 17 17 0 0 1 0-3.64 39 39 0 0 1 4.3 0m1.1-1.17q1.45.13 2.69.34a6.5 6.5 0 0 0-3.67-3.44q.65 1.26.98 3.1M8.48 1.5l.01.02q.41.37.84 1.31.38.89.63 2.08a40 40 0 0 0-3.92 0q.25-1.2.63-2.08a4 4 0 0 1 .85-1.32 7 7 0 0 1 .96 0m-2.75.4a6.5 6.5 0 0 0-3.67 3.44 29 29 0 0 1 2.7-.34q.31-1.83.97-3.1M4.58 6.28q-1.66.16-2.95.43a7 7 0 0 0 0 2.58q1.3.27 2.95.43a18 18 0 0 1 0-3.44m.17 4.71q-1.45-.12-2.69-.34a6.5 6.5 0 0 0 3.67 3.44q-.65-1.27-.98-3.1" fill="#666"/></g><defs><clipPath id="a"><path fill="#fff" d="M0 0h16v16H0z"/></clipPath></defs></svg>
+</file>
+
+<file path="public/next.svg">
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 394 80"><path fill="#000" d="M262 0h68.5v12.7h-27.2v66.6h-13.6V12.7H262V0ZM149 0v12.7H94v20.4h44.3v12.6H94v21h55v12.6H80.5V0h68.7zm34.3 0h-17.8l63.8 79.4h17.9l-32-39.7 32-39.6h-17.9l-23 28.6-23-28.6zm18.3 56.7-9-11-27.1 33.7h17.8l18.3-22.7z"/><path fill="#000" d="M81 79.3 17 0H0v79.3h13.6V17l50.2 62.3H81Zm252.6-.4c-1 0-1.8-.4-2.5-1s-1.1-1.6-1.1-2.6.3-1.8 1-2.5 1.6-1 2.6-1 1.8.3 2.5 1a3.4 3.4 0 0 1 .6 4.3 3.7 3.7 0 0 1-3 1.8zm23.2-33.5h6v23.3c0 2.1-.4 4-1.3 5.5a9.1 9.1 0 0 1-3.8 3.5c-1.6.8-3.5 1.3-5.7 1.3-2 0-3.7-.4-5.3-1s-2.8-1.8-3.7-3.2c-.9-1.3-1.4-3-1.4-5h6c.1.8.3 1.6.7 2.2s1 1.2 1.6 1.5c.7.4 1.5.5 2.4.5 1 0 1.8-.2 2.4-.6a4 4 0 0 0 1.6-1.8c.3-.8.5-1.8.5-3V45.5zm30.9 9.1a4.4 4.4 0 0 0-2-3.3 7.5 7.5 0 0 0-4.3-1.1c-1.3 0-2.4.2-3.3.5-.9.4-1.6 1-2 1.6a3.5 3.5 0 0 0-.3 4c.3.5.7.9 1.3 1.2l1.8 1 2 .5 3.2.8c1.3.3 2.5.7 3.7 1.2a13 13 0 0 1 3.2 1.8 8.1 8.1 0 0 1 3 6.5c0 2-.5 3.7-1.5 5.1a10 10 0 0 1-4.4 3.5c-1.8.8-4.1 1.2-6.8 1.2-2.6 0-4.9-.4-6.8-1.2-2-.8-3.4-2-4.5-3.5a10 10 0 0 1-1.7-5.6h6a5 5 0 0 0 3.5 4.6c1 .4 2.2.6 3.4.6 1.3 0 2.5-.2 3.5-.6 1-.4 1.8-1 2.4-1.7a4 4 0 0 0 .8-2.4c0-.9-.2-1.6-.7-2.2a11 11 0 0 0-2.1-1.4l-3.2-1-3.8-1c-2.8-.7-5-1.7-6.6-3.2a7.2 7.2 0 0 1-2.4-5.7 8 8 0 0 1 1.7-5 10 10 0 0 1 4.3-3.5c2-.8 4-1.2 6.4-1.2 2.3 0 4.4.4 6.2 1.2 1.8.8 3.2 2 4.3 3.4 1 1.4 1.5 3 1.5 5h-5.8z"/></svg>
+</file>
+
+<file path="public/vercel.svg">
+<svg fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1155 1000"><path d="m577.3 0 577.4 1000H0z" fill="#fff"/></svg>
+</file>
+
+<file path="public/window.svg">
+<svg fill="none" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.5 2.5h13v10a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1zM0 1h16v11.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 0 12.5zm3.75 4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5M7 4.75a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0m1.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5" fill="#666"/></svg>
+</file>
+
+<file path="README.md">
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+
+## Getting Started
+
+First, run the development server:
+
+```bash
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Learn More
+
+To learn more about Next.js, take a look at the following resources:
+
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+
+## Deploy on Vercel
+
+The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+
+Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+</file>
+
+<file path="tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "**/*.mts"
+  ],
+  "exclude": ["node_modules"]
+}
+</file>
+
+<file path="app/globals.css">
+/* app/globals.css */
+@import 'tailwindcss';
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  /* 🌿 Calming Colour Palette - Mint & Peach */
+  --color-primary: #84D2C5;
+  --color-primary-light: #E6F4F1;
+  --color-primary-dark: #6BBBAE;
+
+  --color-secondary: #FFB5A7;
+  --color-secondary-light: #FFF0EB;
+  --color-secondary-dark: #E89484;
+
+  --color-background: #F9F7F5;
+  --color-card: #FFFFFF;
+  --color-foreground: #2D3A3A;
+  --color-muted: #7A8A8A;
+  --color-border: #E2DFDB;
+
+  /* ✨ Bouncy & Squeezy Animations */
+  --animate-bounce-in: bounce-in 0.4s cubic-bezier(0.34, 1.2, 0.64, 1);
+  --animate-squeeze: squeeze 0.1s ease forwards;
+  --animate-slide-up: slide-up 0.2s ease-out;
+
+  @keyframes bounce-in {
+    0% { transform: scale(0.9); opacity: 0; }
+    80% { transform: scale(1.02); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes squeeze {
+    0% { transform: scale(1); }
+    100% { transform: scale(0.97); }
+  }
+
+  @keyframes slide-up {
+    0% { transform: translateY(10px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+}
+
+/* Base styles */
+@layer base {
+  * {
+    border-color: var(--color-border);
+    @apply border-border outline-ring/50;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-feature-settings: "ss02"; /* More rounded letters */
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+/* Custom Utility Classes */
+@layer components {
+  .card-hover {
+    transition: all 0.2s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .card-hover:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 20px -12px rgba(0, 0, 0, 0.1);
+  }
+  .glass-card {
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #F9F7F5;
+  --foreground: #2D3A3A;
+  --card: #FFFFFF;
+  --card-foreground: #2D3A3A;
+  --popover: #FFFFFF;
+  --popover-foreground: #2D3A3A;
+  --primary: #84D2C5;
+  --primary-foreground: #FFFFFF;
+  --secondary: #FFB5A7;
+  --secondary-foreground: #2D3A3A;
+  --muted: #E2DFDB;
+  --muted-foreground: #7A8A8A;
+  --accent: #E6F4F1;
+  --accent-foreground: #2D3A3A;
+  --destructive: #EF4444;
+  --border: #E2DFDB;
+  --input: #E2DFDB;
+  --ring: #84D2C5;
+  --chart-1: #84D2C5;
+  --chart-2: #FFB5A7;
+  --chart-3: #FFD166;
+  --chart-4: #F896D8;
+  --chart-5: #9B5DE5;
+  --radius: 0.625rem;
+  --sidebar: #F9F7F5;
+  --sidebar-foreground: #2D3A3A;
+  --sidebar-primary: #84D2C5;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #E6F4F1;
+  --sidebar-accent-foreground: #2D3A3A;
+  --sidebar-border: #E2DFDB;
+  --sidebar-ring: #84D2C5;
+}
+
+.dark {
+  --background: #1E2323;
+  --foreground: #F9F7F5;
+  --card: #252B2B;
+  --card-foreground: #F9F7F5;
+  --popover: #252B2B;
+  --popover-foreground: #F9F7F5;
+  --primary: #84D2C5;
+  --primary-foreground: #1E2323;
+  --secondary: #FFB5A7;
+  --secondary-foreground: #1E2323;
+  --muted: #2f3636;
+  --muted-foreground: #A1AFAA;
+  --accent: #2f3636;
+  --accent-foreground: #F9F7F5;
+  --destructive: #F87171;
+  --border: #3A4343;
+  --input: #3A4343;
+  --ring: #84D2C5;
+  --chart-1: #84D2C5;
+  --chart-2: #FFB5A7;
+  --chart-3: #FFD166;
+  --chart-4: #F896D8;
+  --chart-5: #9B5DE5;
+  --sidebar: #1E2323;
+  --sidebar-foreground: #F9F7F5;
+  --sidebar-primary: #84D2C5;
+  --sidebar-primary-foreground: #1E2323;
+  --sidebar-accent: #2f3636;
+  --sidebar-accent-foreground: #F9F7F5;
+  --sidebar-border: #3A4343;
+  --sidebar-ring: #84D2C5;
+}
+
+@layer components {
+  .btn-squeeze:active {
+    animation: squeeze 0.1s ease forwards;
+  }
+}
+</file>
+
+<file path="package.json">
+{
+  "name": "lifeos",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@auth/mongodb-adapter": "^3.11.1",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@tailwindcss/vite": "^4.0.0",
+    "bcryptjs": "^3.0.3",
+    "canvas-confetti": "^1.9.4",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.8.0",
+    "mongodb": "^6.21.0",
+    "mongoose": "^9.4.1",
+    "motion": "^12.38.0",
+    "next": "16.2.3",
+    "next-auth": "^5.0.0-beta.30",
+    "next-themes": "^0.4.6",
+    "radix-ui": "^1.4.3",
+    "react": "19.2.4",
+    "react-circular-progressbar": "^2.2.0",
+    "react-dom": "19.2.4",
+    "react-icons": "^5.6.0",
+    "shadcn": "^4.2.0",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "^3.5.0",
+    "tailwindcss": "^4.0.0",
+    "tw-animate-css": "^1.4.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.3",
+    "typescript": "^5"
+  }
+}
+</file>
+
+</files>
